@@ -12,7 +12,7 @@ type Report = {
     clarify: { text: string; level: Exclude<Level, "good"> }[]; communication: string; longTerm: string; questions: string[]; recommendation: string };
   questions: { id: string; question: string; answer: string }[];
 };
-type State = { available: boolean; remainingToday: number | null; premium: boolean; aiWritten: boolean; title: string; disclaimer: string; suggested: { key: string; text: string }[]; report: Report | null };
+type State = { firstName: string; available: boolean; remainingToday: number | null; premium: boolean; aiWritten: boolean; title: string; disclaimer: string; suggested: { key: string; text: string }[]; report: Report | null };
 
 const LEVEL: Record<Level, { label: string; text: string; bg: string; bar: string }> = {
   good: { label: "Compatible", text: "text-sage", bg: "bg-sage-wash", bar: "bg-sage" },
@@ -64,7 +64,7 @@ export function AiCompatReport({ id }: { id: string }) {
     <div className="panel space-y-4 bg-berry-wash p-6">
       <p className="text-sm font-semibold text-berry">✨ AI-powered</p>
       <h1 className="text-3xl font-extrabold">{data.title}</h1>
-      <p className="text-ink-soft">A private report on what you share, where you differ, and what to ask before you go further. Only you can see it.</p>
+      <p className="text-ink-soft">A private report on what you share with {data.firstName}, where you differ, and what to ask before you go further. Only you can see it.</p>
       {err && <Alert tone="error">{err}</Alert>}
       <button className="btn-primary w-full justify-center" onClick={make} disabled={!data.premium && left === 0}>Check our compatibility ❤️</button>
       {allowance && <p className="text-center text-sm text-ink-soft">{allowance}</p>}
@@ -95,7 +95,7 @@ export function AiCompatReport({ id }: { id: string }) {
           {(["good", "discuss", "different"] as const).map((l) => <span key={l} className="flex items-center gap-1.5"><span className={`h-2.5 w-2.5 rounded-full ${LEVEL[l].bar}`} />{LEVEL[l].label}</span>)}
         </div>
       </Section>
-      <Section emoji="❤️" title="Why they could be right for you"><ul className="space-y-1">{c.why.map((x) => <li key={x} className="flex gap-2"><span className="text-sage" aria-hidden>✓</span>{x}</li>)}</ul></Section>
+      <Section emoji="❤️" title={`Why ${data.firstName} could be right for you`}><ul className="space-y-1">{c.why.map((x) => <li key={x} className="flex gap-2"><span className="text-sage" aria-hidden>✓</span>{x}</li>)}</ul></Section>
       <Section emoji="💚" title="Things you have in common"><ul className="list-disc space-y-1 pl-5">{c.common.map((x) => <li key={x}>{x}</li>)}</ul></Section>
       {c.clarify.length > 0 && (
         <Section emoji="⚠️" title="Areas to clarify">
@@ -104,7 +104,7 @@ export function AiCompatReport({ id }: { id: string }) {
       )}
       <Section emoji="💬" title="Communication"><p>{c.communication}</p></Section>
       <Section emoji="💍" title="Long-term potential"><p>{c.longTerm}</p></Section>
-      <Section emoji="🤔" title="Questions to ask"><ul className="list-disc space-y-1 pl-5">{c.questions.map((x) => <li key={x}>{x}</li>)}</ul></Section>
+      <Section emoji="🤔" title={`Questions to ask ${data.firstName}`}><ul className="list-disc space-y-1 pl-5">{c.questions.map((x) => <li key={x}>{x}</li>)}</ul></Section>
       <Section emoji="⭐" title="Our recommendation"><p>{c.recommendation}</p></Section>
 
       <Section emoji="🗨️" title="Ask a follow-up question">

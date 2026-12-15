@@ -18,6 +18,7 @@ export const GET = route<{ userId: string }>(async ({ user, params }) => {
   return ok({
     ...av,
     title: `Is ${p.he} right for you?`.replace("Is they", "Are they"),
+    firstName: pair.other.row.profile.firstName,
     disclaimer: DISCLAIMER,
     suggested: SUGGESTED_QUESTIONS.map((q) => ({ key: q.key, text: withPronouns(q.text, p).replace(/^Is they\b/, "Are they") })),
     report,

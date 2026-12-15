@@ -78,6 +78,7 @@ describe("AI compatibility report", () => {
     expect(r.clarify[0]).toBeDefined();
     expect(r.clarify.find((c) => /something casual/.test(c.text))?.level).toBe("different");
     expect(r.longTerm).toMatch(/different things/);
+    expect(r.recommendation).toMatch(/different things/); // never "promising" when goals clash
   });
 
   it("answers the suggested questions without an AI service", () => {

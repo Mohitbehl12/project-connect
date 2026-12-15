@@ -231,7 +231,8 @@ export function rulesReport(c: Ctx): ReportContent {
     `What matters most to you in a partner?`,
     c.sharedInterests[0] ? `What got you into ${c.sharedInterests[0].toLowerCase()}?` : `What are you passionate about right now?`,
   ].filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 5);
-  const recommendation = c.score >= 75 ? `Worth getting to know ${c.p.him}. Start with what you share, and check the points above early.`
+  const recommendation = goals < 45 ? `You may want different things right now. If you're curious about ${c.p.him}, ask what ${c.p.he}'s looking for before investing a lot.`
+    : c.score >= 75 ? `Worth getting to know ${c.p.him}. Start with what you share, and check the points above early.`
     : c.score >= 60 ? `Promising. Chat for a while, ask the questions above, and see if the conversation flows.`
     : c.score >= 40 ? `Possible, with some real differences. If you're curious, ask about them openly before meeting.`
     : `On paper you're quite different. Go ahead if something caught your eye — just go in with open questions.`;
