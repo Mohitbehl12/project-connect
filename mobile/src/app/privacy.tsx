@@ -137,6 +137,7 @@ export default function PrivacyCenter() {
           <Toggle label="Show my city" sub="Off: people see only your country." value={p?.showCity !== false} onChange={(v) => set("showCity", v)} />
           <Toggle label="Show when I'm active" value={p?.showOnline !== false} onChange={(v) => set("showOnline", v)} />
           <Toggle label="Read receipts" sub="Let matches see when you've read their messages." value={p?.readReceipts !== false} onChange={(v) => set("readReceipts", v)} />
+          <Toggle label="Receive video messages" sub="From matches who've verified their profile. Off: they can still send photos and voice messages." value={p?.videoMessages !== false} onChange={(v) => set("videoMessages", v)} />
           <Toggle label="Allow AI compatibility reports about me" sub="Lets members ask for a private report on how well you match. Off: no new reports, and existing ones are deleted." value={p?.aiCompatibility !== false} onChange={(v) => set("aiCompatibility", v)} />
         </Group>
         <AdsGroup />

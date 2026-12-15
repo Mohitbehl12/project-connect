@@ -45,9 +45,9 @@ async function prepare(user: User, matchId: string) {
   return { match, otherId };
 }
 
-async function deliver(user: User, matchId: string, otherId: string, kind: "PHOTO" | "VOICE", key: string, meta: MediaMeta, preview: string) {
+async function deliver(user: User, matchId: string, otherId: string, kind: "PHOTO" | "VOICE" | "VIDEO", key: string, meta: MediaMeta, preview: string) {
   const [msg] = await db.insert(schema.messages).values({ matchId, senderId: user.id, kind, body: seal(preview, matchId), mediaKey: key, mediaMeta: JSON.stringify(meta) }).returning();
-  if (!(await isMuted(otherId, matchId))) await notify(otherId, "MESSAGE", "New message", kind === "PHOTO" ? "You received a photo." : "You received a voice message.", `/matches/${matchId}`);
+  if (!(await isMuted(otherId, matchId))) await notify(otherId, "MESSAGE", "New message", kind === "PHOTO" ? "You received a photo." : kind === "VIDEO" ? "You received a video." : "You received a voice message.", `/matches/${matchId}`);
   bumpChat(matchId);
   return msg;
 }
@@ -87,9 +87,41 @@ export async function sendVoice(user: User, matchId: string, input: Buffer, ms: 
   return deliver(user, match.id, otherId, "VOICE", key, { ms: length, type: t.type }, "🎤 Voice message");
 }
 
+// Video messages: up to 30 seconds. Automated screening can't look inside videos yet, so extra safety rules
+// apply: the sender must be selfie-verified, the person receiving can turn videos off (Privacy), videos are
+// always hidden behind "tap to play", can be reported like any message, and are deleted when the match ends.
+export const MAX_VIDEO_MS = 30_000;
+export const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
+
+/** Recognises MP4, MOV and WebM video from the file's first bytes. */
+export function videoType(b: Buffer): { ext: string; type: string } | null {
+  if (b.length < 12) return null;
+  if (b.readUInt32BE(0) === 0x1a45dfa3) return { ext: "webm", type: "video/webm" };
+  if (b.toString("latin1", 4, 8) === "ftyp") {
+    const brand = b.toString("latin1", 8, 12);
+    return brand === "qt  " ? { ext: "mov", type: "video/quicktime" } : { ext: "mp4", type: "video/mp4" };
+  }
+  return null;
+}
+
+export async function sendVideo(user: User, matchId: string, input: Buffer, ms: number) {
+  if (user.selfieStatus !== "VERIFIED") throw new ApiError(403, "Verify your profile with a selfie to send videos. It keeps video messages safe for everyone.", "verification_required");
+  const { match, otherId } = await prepare(user, matchId);
+  const theirs = await db.query.preferences.findFirst({ where: eq(schema.preferences.userId, otherId), columns: { videoMessages: true } });
+  if (theirs?.videoMessages === false) throw new ApiError(403, "This person has chosen not to receive video messages. Photos and voice messages still work.", "videos_off");
+  if (input.length > MAX_VIDEO_BYTES) throw new ApiError(413, "That video is too large. Keep it under 30 seconds.", "too_large");
+  const t = videoType(input);
+  if (!t) throw new ApiError(422, "That video couldn't be read. Try MP4 or a fresh recording.", "bad_video");
+  if (ms > MAX_VIDEO_MS + 1500) throw new ApiError(413, "Videos can be up to 30 seconds.", "too_long");
+  const length = Math.round(Math.min(Math.max(ms || 0, 500), MAX_VIDEO_MS));
+  const key = `chatv/${match.id}/${randomUUID()}.${t.ext}`; // own folder, so it's served as video (not audio)
+  await storage().put(key, input, t.type);
+  return deliver(user, match.id, otherId, "VIDEO", key, { ms: length, type: t.type }, "🎬 Video");
+}
+
 /** Media fields for the messages list (signed links valid for an hour). */
 export async function mediaFor(m: { kind: string; mediaKey: string | null; mediaMeta: string | null; deletedAt: Date | null }) {
-  if ((m.kind !== "PHOTO" && m.kind !== "VOICE") || !m.mediaKey || m.deletedAt) return null;
+  if (!["PHOTO", "VOICE", "VIDEO"].includes(m.kind) || !m.mediaKey || m.deletedAt) return null;
   const meta = (m.mediaMeta ? JSON.parse(m.mediaMeta) : {}) as MediaMeta;
   return { url: await storage().url(m.mediaKey, 3600), ...meta };
 }

@@ -104,6 +104,8 @@ export const preferences = sqliteTable("preferences", {
   activityPushCap: integer("activity_push_cap").notNull().default(0), // max like/match pushes a day (0 = no limit)
   // Off → nobody can create an AI compatibility report about this member, and existing ones stop opening.
   aiCompatibility: bool("ai_compatibility").notNull().default(true),
+  // Off → matches can't send this member video messages (photos and voice are unaffected).
+  videoMessages: bool("video_messages").notNull().default(true),
 });
 
 export const personalityAnswers = sqliteTable("personality_answers", {
@@ -139,7 +141,7 @@ export const messages = sqliteTable("messages", {
   matchId: text("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }),
   senderId: text("sender_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   body: text("body").notNull(),
-  kind: text("kind").notNull().default("TEXT"), // TEXT | SYSTEM | PHOTO | VOICE
+  kind: text("kind").notNull().default("TEXT"), // TEXT | SYSTEM | PHOTO | VOICE | VIDEO | STICKER
   flags: text("flags").notNull().default(""), // moderation flags, comma-separated
   mediaKey: text("media_key"), // PHOTO/VOICE: storage key; deleted when the match ends
   mediaMeta: text("media_meta"), // JSON: { w, h, blurhash, checked } for photos, { ms, type } for voice
@@ -152,14 +154,16 @@ export const datePlans = sqliteTable("date_plans", {
   id: id(),
   matchId: text("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }),
   proposerId: text("proposer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  kind: text("kind").notNull(), // COFFEE | MEAL | WALK | ACTIVITY | OTHER
+  kind: text("kind").notNull(), // COFFEE | MEAL | WALK | ACTIVITY | OTHER | VIDEO (a video date in the app)
   place: text("place").notNull(), // public venue — never a home address
   startsAt: ts("starts_at").notNull(),
   status: text("status").notNull().default("PROPOSED"), // PROPOSED | CONFIRMED | CANCELLED
   note: text("note"),
+  remindedDayAt: ts("reminded_day_at"), // "your date is tomorrow" sent
+  remindedHourAt: ts("reminded_hour_at"), // "starts in about an hour" sent
   createdAt: now("created_at"),
   updatedAt: now("updated_at"),
-}, (t) => [index("dates_match").on(t.matchId)]);
+}, (t) => [index("dates_match").on(t.matchId), index("dates_reminders").on(t.status, t.startsAt)]);
 
 export const blocks = sqliteTable("blocks", {
   id: id(),

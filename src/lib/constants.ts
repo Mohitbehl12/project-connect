@@ -138,7 +138,9 @@ export const REPORT_HELP: Partial<Record<ReportCategory, string>> = {
   IMAGE_ABUSE: "We act on these first and remove the images on Twofold. In India you can also report at cybercrime.gov.in or call 1930. StopNCII.org can help stop intimate images being shared on other sites.",
 };
 
-export const DATE_KINDS = { COFFEE: "Coffee", MEAL: "A meal", WALK: "A walk", ACTIVITY: "An activity", OTHER: "Something else" } as const;
+export const DATE_KINDS = { COFFEE: "Coffee", MEAL: "A meal", WALK: "A walk", ACTIVITY: "An activity", VIDEO: "A video date", OTHER: "Something else" } as const;
+/** The place stored for a video date: it happens in a Twofold video call, so there is no venue. */
+export const VIDEO_DATE_PLACE = "Video call on Twofold";
 
 // Countries supported at launch. Add rows here (or move to DB) to expand.
 export const COUNTRIES: Record<string, { name: string; currency: string; tz: string }> = {

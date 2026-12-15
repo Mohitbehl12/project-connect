@@ -1,4 +1,5 @@
 import { useAudioPlayer, useAudioPlayerStatus, useAudioRecorder, requestRecordingPermissionsAsync, setAudioModeAsync, RecordingPresets, type RecordingOptions } from "expo-audio";
+import { useVideoPlayer, VideoView } from "expo-video";
 import { Image } from "expo-image";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Platform, Pressable, View, useWindowDimensions } from "react-native";
@@ -142,4 +143,43 @@ export async function appendVoice(form: FormData, uri: string) {
     const blob = await (await fetch(uri)).blob();
     form.append("file", blob, blob.type.includes("mp4") ? "voice.m4a" : "voice.webm");
   } else form.append("file", { uri, name: "voice.m4a", type: "audio/mp4" } as any);
+}
+
+/**
+ * A video message. Videos aren't checked automatically yet, so they never play by themselves: a tap opens the
+ * player, and from there the video can be reported.
+ */
+export function VideoBubble({ m, onReport }: { m: Message; onReport?: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Video message, ${clock(m.media!.ms ?? 0)}. Tap to play`} onPress={() => setOpen(true)}
+        style={{ width: 200, height: 140, borderRadius: 18, overflow: "hidden", backgroundColor: "#1C1525", alignItems: "center", justifyContent: "center", gap: 6 }}>
+        <Icon name="video" color="#FFFFFF" />
+        <T v="callout" strong style={{ color: "#FFFFFF" }}>Tap to play video</T>
+        <T v="caption" style={{ color: "rgba(255,255,255,0.75)" }}>{clock(m.media!.ms ?? 0)}</T>
+      </Pressable>
+      {open && <VideoPlayerModal url={m.media!.url} onClose={() => setOpen(false)} onReport={!m.mine && onReport ? () => { setOpen(false); onReport(); } : undefined} />}
+    </>
+  );
+}
+
+function VideoPlayerModal({ url, onClose, onReport }: { url: string; onClose: () => void; onReport?: () => void }) {
+  const { width, height } = useWindowDimensions();
+  const player = useVideoPlayer({ uri: url }, (p) => { p.loop = false; p.play(); });
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.95)", justifyContent: "center" }}>
+        <VideoView player={player} nativeControls contentFit="contain" style={{ width, height: height * 0.75 }} />
+        <View style={{ position: "absolute", top: 50, left: 16, right: 16, flexDirection: "row", justifyContent: "space-between" }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={{ padding: 10 }}><Icon name="close" color="#FFFFFF" /></Pressable>
+          {onReport && (
+            <Pressable accessibilityRole="button" onPress={onReport} style={{ flexDirection: "row", alignItems: "center", gap: 6, padding: 10 }}>
+              <Icon name="flag" color="#FFFFFF" size={18} /><T v="callout" style={{ color: "#FFFFFF" }}>Report</T>
+            </Pressable>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
 }
