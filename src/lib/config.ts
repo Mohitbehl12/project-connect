@@ -33,6 +33,12 @@ export const CONFIG_DEFAULTS = {
   "ads.discoverEvery": 10, // one sponsored card after this many profiles
   "ads.minDailyBudgetMinor": 10000, // ₹100
   "ads.minTopupMinor": 50000, // ₹500
+  // AI compatibility report ("Is he right for you?")
+  "compat.ai.enabled": true, // master switch for the button and the reports
+  "compat.ai.audience": "WOMEN_VIEWING_MEN" as "WOMEN_VIEWING_MEN" | "EVERYONE", // who may ask for a report about whom
+  "compat.ai.freeDaily": 3, // AI uses (reports + follow-up answers) a day on the free plan
+  "compat.ai.premiumDaily": 60, // the same on any paid plan (a fair-use cap against abuse; shown as unlimited)
+  "compat.ai.questionsPerReport": 10, // follow-up questions per report
   // Staff security
   "admin.idleTimeoutMinutes": 30, // staff must re-enter their 2-step code after this long without admin activity
   "admin.sensitiveViewsPerHourAlert": 60, // a staff member opening more private records than this in an hour alerts super admins

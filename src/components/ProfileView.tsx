@@ -1,6 +1,7 @@
 "use client";
 import { Avatar, Verified } from "./ui";
 import { CompatRing } from "./CompatRing";
+import { AiCompatButton } from "./AiCompat";
 
 export type Card = {
   id: string; firstName: string; age: number; gender: string; city: string; distance: string; bio: string; intent: string;
@@ -46,6 +47,8 @@ export function ProfileView({ card, compact = false }: { card: Card; compact?: b
           </ul>
         </div>
       )}
+
+      {!compact && <div className="mx-5 mb-5 md:mx-6"><AiCompatButton id={card.id} /></div>}
 
       <div className="space-y-5 border-t border-mist p-5 md:p-6">
         {card.bio && <p className="text-[17px] leading-relaxed">{card.bio}</p>}

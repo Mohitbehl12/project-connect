@@ -106,6 +106,14 @@ export default function ProfileSheet() {
           </View>
         </Pressable>
 
+        {compat.data?.ai?.available && (
+          <View style={{ marginHorizontal: 20 }}>
+            <Button title="Check our compatibility ❤️" size="lg" full v="accent" icon="sparkle"
+              accessibilityHint={`Opens a private AI compatibility report about you and ${card.firstName}`}
+              onPress={() => router.push({ pathname: "/compatibility/[id]", params: { id: card.id, ai: "1" } })} />
+          </View>
+        )}
+
         {card.morePhotosForMatches ? <T v="caption" tone="muted" style={{ marginHorizontal: 20 }}>{card.firstName} shares more photos with matches.</T> : null}
         {card.bio ? <Section title="About me"><T>{card.bio}</T></Section> : null}
 

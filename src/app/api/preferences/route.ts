@@ -34,12 +34,13 @@ const Body = z.object({
   profileVisibility: z.enum(["EVERYONE", "VERIFIED"]).optional(),
   photosVisibility: z.enum(["EVERYONE", "MATCHES"]).optional(),
   showCity: z.boolean().optional(),
+  aiCompatibility: z.boolean().optional(),
   quietStart: z.number().int().min(0).max(23).nullable().optional(), // null = quiet hours off
   quietEnd: z.number().int().min(0).max(23).nullable().optional(),
   activityPushCap: z.number().int().min(0).max(50).optional(), // 0 = no limit
 });
 
-const PRIVACY_FIELDS = ["discoverable", "showOnline", "readReceipts", "incognito", "showDistance", "likesFrom", "callRequests", "profileVisibility", "photosVisibility", "showCity"] as const;
+const PRIVACY_FIELDS = ["discoverable", "showOnline", "readReceipts", "incognito", "showDistance", "likesFrom", "callRequests", "profileVisibility", "photosVisibility", "showCity", "aiCompatibility"] as const;
 
 export const PUT = route(async ({ req, user }) => {
   const b = await parseBody(req, Body);
@@ -66,6 +67,8 @@ export const PUT = route(async ({ req, user }) => {
   await db.insert(schema.preferences).values({ userId: user.id, interestedIn: interestedIn?.join(",") ?? "", ...values, ...(marketing !== undefined ? { marketing } : {}) })
     .onConflictDoUpdate({ target: schema.preferences.userId, set: values });
   if (b.discoverable !== undefined && b.discoverable !== (current?.discoverable ?? true)) await recordConsent(user.id, "PROFILE_VISIBLE", b.discoverable);
+  // Turning off AI compatibility reports about me also deletes the ones others already made.
+  if (b.aiCompatibility === false) await db.delete(schema.compatibilityReports).where(eq(schema.compatibilityReports.subjectId, user.id));
   const changed = PRIVACY_FIELDS.filter((k) => b[k] !== undefined && current && (current as Record<string, unknown>)[k] !== b[k]);
   if (changed.length) await audit(user.id, "privacy.settings", "user", user.id, Object.fromEntries(changed.map((k) => [k, b[k]])));
   const onboardingStep = await syncOnboardingStep(user.id);

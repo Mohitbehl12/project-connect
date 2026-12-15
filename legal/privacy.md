@@ -59,6 +59,8 @@ We use automated tools to suggest matches, screen messages and photos for safety
 
 Compatibility scores and conversation suggestions are estimates, labelled as such. A verified badge reflects a check at a point in time, not a guarantee.
 
+**AI compatibility report.** A member can ask for a private report on how well they might match with someone (“Is he right for you?”). It uses only that member's own profile, the other person's profile as the member can already see it, and the compatibility score; never contact details, photos, exact location or messages. The written part may be produced by an AI service (see Service providers), which is instructed never to use or infer religion, caste, ethnicity, health or similar, and never to claim to detect dishonesty. Reports are estimates, visible only to the member who asked, stored encrypted, and can be deleted at any time. You can stop others from making reports about you in Privacy settings (“Allow AI compatibility reports about me”); turning it off also deletes reports already made about you.
+
 ## 5. Who can see your data
 
 - **Other members** see your public profile only: first name, age, gender, city (or only country, if you choose), rounded distance (unless hidden), photos (the first only, if you choose "matches only"), bio, interests, prompts and verified badge. Matches see your messages and anything you send in chat.

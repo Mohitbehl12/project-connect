@@ -9,9 +9,10 @@ import { cardCache } from "@/lib/cardCache";
 import type { Compatibility } from "@/lib/types";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Bars } from "@/components/CompatBars";
+import { AiCompatSection } from "@/components/AiCompat";
 
 export default function CompatibilityScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, ai } = useLocalSearchParams<{ id: string; ai?: string }>();
   const { c } = useTheme();
   const card = cardCache.get(id);
   const q = useQuery({ queryKey: ["compat", id], queryFn: () => api<Compatibility>(`/api/compatibility/${id}`) });
@@ -22,6 +23,8 @@ export default function CompatibilityScreen() {
       <ScrollView contentContainerStyle={{ padding: 20, gap: 28 }}>
         {q.isLoading && <Skeleton h={320} r={24} />}
         {q.error && <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} />}
+        {/* Opened from "Check our compatibility": the AI report leads. */}
+        {q.data?.ai?.available && ai === "1" && <AiCompatSection id={id} firstName={card?.firstName ?? "them"} />}
         {q.data && (
           <>
             <View style={{ alignItems: "center", gap: 10 }}>
@@ -37,6 +40,7 @@ export default function CompatibilityScreen() {
               </View>
             )}
             <T v="caption" tone="faint">Scores show how your answers line up. Chemistry is up to you.</T>
+            {ai !== "1" && <AiCompatSection id={id} firstName={card?.firstName ?? "them"} />}
           </>
         )}
       </ScrollView>
