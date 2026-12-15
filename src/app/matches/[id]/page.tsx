@@ -20,7 +20,9 @@ function Chat() {
   const { data, error, reload: reloadDetail } = useApi<Detail>(`/api/matches/${id}`);
   const [msgs, setMsgs] = useState<Msg[] | null>(null);
   const [ended, setEnded] = useState(false);
+  // A suggestion opened from Cupid arrives as ?draft= and lands in the box to edit, never sent by itself.
   const [text, setText] = useState("");
+  useEffect(() => { const d = new URLSearchParams(window.location.search).get("draft"); if (d) setText(d.slice(0, 1000)); }, []);
   const [sendErr, setSendErr] = useState("");
   const [panel, setPanel] = useState<null | "profile" | "date" | "menu" | "report">(null);
   const bottom = useRef<HTMLDivElement>(null);

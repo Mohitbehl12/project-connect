@@ -17,7 +17,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 
 const LIFE_LABEL: Record<string, string> = { drinking: "Drinking", smoking: "Smoking", food: "Food", exercise: "Exercise", pets: "Pets" };
 
-type F = { q: string; ageMin: number; ageMax: number; city: string; interests: string[]; intents: string[]; languages: string[]; education: string; profession: string; life: Record<string, string[]>; verified: boolean };
+type F = { q: string; ageMin: number; ageMax: number; city: string; interests: string[]; intents: string[]; languages: string[]; education: string; profession: string; life: Record<string, string[]>; verified: boolean; active: number };
 
 /**
  * Full-screen search. Filters only narrow who the viewer could already see — nobody can be found by name, by
@@ -31,7 +31,7 @@ export default function Search() {
   const { me } = useAuth();
   const country = me?.profile?.country ?? "IN";
   const cities = useMemo(() => Object.entries(CITIES).filter(([, v]) => v.country === country).map(([k]) => k), [country]);
-  const [f, setF] = useState<F>({ q: "", ageMin: 18, ageMax: 99, city: "", interests: [], intents: [], languages: [], education: "", profession: "", life: {}, verified: false });
+  const [f, setF] = useState<F>({ q: "", ageMin: 18, ageMax: 99, city: "", interests: [], intents: [], languages: [], education: "", profession: "", life: {}, verified: false, active: 0 });
   const [count, setCount] = useState<number | null>(null);
   const [open, setOpen] = useState<string | null>("interests");
   const set = <K extends keyof F>(k: K, v: F[K]) => setF((s) => ({ ...s, [k]: v }));
@@ -48,13 +48,14 @@ export default function Search() {
     if (f.profession.trim()) p.set("profession", f.profession.trim());
     for (const [k, v] of Object.entries(f.life)) if (v.length) p.set(k, v.join(","));
     if (f.verified) p.set("verified", "1");
+    if (f.active) p.set("active", String(f.active));
     return p.toString();
   }, [f]);
   useEffect(() => {
     const h = setTimeout(() => { api<{ totalAvailable: number }>(`/api/discovery?mode=recommended&${qs}`).then((r) => setCount(r.totalAvailable)).catch(() => setCount(null)); }, 350);
     return () => clearTimeout(h);
   }, [qs]);
-  const active = { age: f.ageMin > 18 || f.ageMax < 99, location: !!f.city, interests: f.interests.length > 0, lifestyle: Object.values(f.life).some((v) => v.length) || f.verified, languages: f.languages.length > 0, education: !!f.education.trim(), profession: !!f.profession.trim(), relationship: f.intents.length > 0 };
+  const active = { age: f.ageMin > 18 || f.ageMax < 99, location: !!f.city, interests: f.interests.length > 0, lifestyle: Object.values(f.life).some((v) => v.length) || f.verified || f.active > 0, languages: f.languages.length > 0, education: !!f.education.trim(), profession: !!f.profession.trim(), relationship: f.intents.length > 0 };
   const toggle = (list: string[], k: string) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
   const field = { ...NO_RING, minHeight: 50, borderRadius: 16, backgroundColor: c.raised, paddingHorizontal: 14, fontSize: 17, color: c.text, fontFamily: "Figtree_500Medium" } as const;
 
@@ -65,7 +66,7 @@ export default function Search() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingTop: 4 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close search" hitSlop={10} onPress={() => router.back()} style={{ padding: 8 }}><Icon name="close" /></Pressable>
           <T v="headline" style={{ flex: 1 }}>Search</T>
-          <Pressable accessibilityRole="button" onPress={() => { haptic.tick(); setF({ q: "", ageMin: 18, ageMax: 99, city: "", interests: [], intents: [], languages: [], education: "", profession: "", life: {}, verified: false }); }} style={{ padding: 8 }}>
+          <Pressable accessibilityRole="button" onPress={() => { haptic.tick(); setF({ q: "", ageMin: 18, ageMax: 99, city: "", interests: [], intents: [], languages: [], education: "", profession: "", life: {}, verified: false, active: 0 }); }} style={{ padding: 8 }}>
             <T v="callout" strong tone="brand">Clear all</T>
           </Pressable>
         </View>
@@ -92,6 +93,8 @@ export default function Search() {
           </Section>
           <Section id="lifestyle" icon="lifestyle" title="Lifestyle" value={active.lifestyle ? "Chosen" : "Any"} active={active.lifestyle} open={open} setOpen={setOpen}>
             <Chips><Chip small label="Verified only" selected={f.verified} onPress={() => set("verified", !f.verified)} /></Chips>
+            <T v="caption" tone="muted">Recently active</T>
+            <Chips>{([[0, "Any time"], [1, "Today"], [3, "Last 3 days"], [7, "This week"], [30, "This month"]] as const).map(([d, l]) => <Chip key={d} small label={l} selected={f.active === d} onPress={() => set("active", d)} />)}</Chips>
             {Object.entries(LIFESTYLE).map(([k, opts]) => (
               <View key={k} style={{ gap: 6 }}>
                 <T v="caption" tone="muted">{LIFE_LABEL[k]}</T>

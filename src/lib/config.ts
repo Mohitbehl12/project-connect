@@ -39,6 +39,10 @@ export const CONFIG_DEFAULTS = {
   "compat.ai.freeDaily": 3, // AI uses (reports + follow-up answers) a day on the free plan
   "compat.ai.premiumDaily": 60, // the same on any paid plan (a fair-use cap against abuse; shown as unlimited)
   "compat.ai.questionsPerReport": 10, // follow-up questions per report
+  // Cupid, the AI dating assistant
+  "assistant.enabled": true,
+  "assistant.freeDaily": 10, // AI-written answers a day on the free plan (rule-based answers are unlimited)
+  "assistant.premiumDaily": 100, // the same on any paid plan (fair-use cap)
   // Staff security
   "admin.idleTimeoutMinutes": 30, // staff must re-enter their 2-step code after this long without admin activity
   "admin.sensitiveViewsPerHourAlert": 60, // a staff member opening more private records than this in an hour alerts super admins

@@ -131,7 +131,7 @@ export async function availability(user: User, pair: Pair): Promise<Availability
 
 export async function remainingToday(user: User) {
   const limit = isPaid(user) ? await getConfig("compat.ai.premiumDaily") : await getConfig("compat.ai.freeDaily");
-  const [{ n }] = await db.select({ n: count() }).from(schema.aiUsage).where(and(eq(schema.aiUsage.userId, user.id), gte(schema.aiUsage.createdAt, startOfUtcDay())));
+  const [{ n }] = await db.select({ n: count() }).from(schema.aiUsage).where(and(eq(schema.aiUsage.userId, user.id), inArray(schema.aiUsage.kind, ["COMPAT_REPORT", "COMPAT_QUESTION"]), gte(schema.aiUsage.createdAt, startOfUtcDay())));
   return Math.max(0, limit - n);
 }
 

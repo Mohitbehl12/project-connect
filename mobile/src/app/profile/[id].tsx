@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { FlatList, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
@@ -29,6 +29,7 @@ export default function ProfileSheet() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const [callNote, setCallNote] = useState("");
   const { c, g } = useTheme();
+  const qc = useQueryClient();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const cached = cardCache.get(id);
@@ -113,6 +114,12 @@ export default function ProfileSheet() {
               onPress={() => router.push({ pathname: "/compatibility/[id]", params: { id: card.id, ai: "1" } })} />
           </View>
         )}
+
+        <Pressable accessibilityRole="button" accessibilityHint="Asks Cupid, your dating assistant, and opens the answer"
+          onPress={async () => { try { await api("/api/assistant", { body: { task: "fit", profileId: card.id } }); } catch { /* shown in Cupid */ } qc.invalidateQueries({ queryKey: ["assistant"] }); router.push("/cupid"); }}
+          style={{ marginHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 }}>
+          <T v="callout" tone="brand">✨ Ask Cupid: does {card.firstName} match my preferences?</T>
+        </Pressable>
 
         {card.morePhotosForMatches ? <T v="caption" tone="muted" style={{ marginHorizontal: 20 }}>{card.firstName} shares more photos with matches.</T> : null}
         {card.bio ? <Section title="About me"><T>{card.bio}</T></Section> : null}

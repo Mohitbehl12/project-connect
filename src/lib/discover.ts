@@ -15,7 +15,9 @@ import { discoverGeneration } from "./discoverCache";
 // same privacy and safety rules (blocks, incognito, "verified only", paused or restricted accounts, the
 // viewer's preferences). Filters only ever narrow that set.
 
-export const MODES = ["recommended", "nearby", "compatibility", "interests", "intent", "new", "trending", "popular", "around", "lifestyle"] as const;
+export const MODES = ["recommended", "picks", "nearby", "compatibility", "interests", "intent", "new", "trending", "popular", "around", "lifestyle"] as const;
+/** "Today's picks": the few best matches of the day, by compatibility alone (no activity or boost lift). */
+export const PICKS_PER_DAY = 5;
 export type Mode = (typeof MODES)[number];
 
 export type Filters = {
@@ -28,6 +30,8 @@ export type Filters = {
   languages?: string[];
   education?: string; profession?: string;
   verified?: boolean;
+  /** Recently active: seen in the last N days. People who hide their activity are never filtered out by it. */
+  activeDays?: number;
 };
 
 function dobBound(yearsAgo: number) {
@@ -53,6 +57,7 @@ export function filtersFrom(sp: URLSearchParams): Filters {
     q: text("q"), interests: [...list("interests", INTERESTS), ...(one && INTERESTS[one] ? [one] : [])], city: (sp.get("city") ?? "").trim().slice(0, 160) || undefined, // a quick-pick city or any world city name
     ageMin: num("ageMin"), ageMax: num("ageMax"), intents: list("intents", INTENTS), lifestyle, languages: list("languages", LANGUAGES),
     education: text("education"), profession: text("profession"), verified: sp.get("verified") === "1",
+    activeDays: [1, 3, 7, 30].includes(Number(sp.get("active"))) ? Number(sp.get("active")) : undefined,
   };
 }
 
@@ -122,6 +127,7 @@ async function scoreCandidates(user: User, viewer: NonNullable<Awaited<ReturnTyp
     isNull(schema.users.deactivatedAt), // paused profiles are hidden
     isNull(schema.users.restrictedAt), // high-risk accounts under review are not shown to anyone
     ...(f.verified ? [eq(schema.users.selfieStatus, "VERIFIED")] : []),
+    ...(f.activeDays ? [or(gte(schema.users.lastActiveAt, new Date(Date.now() - f.activeDays * 86400_000)), eq(schema.preferences.showOnline, false))!] : []),
   ];
   if (!viewer.prefs.longDistance) {
     const cities = Object.entries(CITIES).filter(([, c]) => c.country === viewer.country).map(([k]) => k);
@@ -198,6 +204,7 @@ async function applyMode(mode: Mode, scored: Scored[], viewer: { interests: stri
   const viewerInterests = viewer.interests;
   let list = scored;
   switch (mode) {
+    case "picks": return [...list].sort((a, b) => b.s.score - a.s.score || (a.r.user.id < b.r.user.id ? -1 : 1)).slice(0, PICKS_PER_DAY);
     case "nearby": return [...list].sort((a, b) => a.s.distanceKm - b.s.distanceKm);
     case "compatibility": return [...list].sort((a, b) => b.s.factors.personality + b.s.factors.lifestyle - (a.s.factors.personality + a.s.factors.lifestyle));
     case "interests":

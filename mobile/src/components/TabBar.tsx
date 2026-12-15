@@ -19,6 +19,7 @@ const TABS: Record<string, { label: string; icon: IconName; lux?: string }> = {
   explore: { label: "Explore", icon: "explore", lux: "explore" },
   matches: { label: "Matches", icon: "matches", lux: "matches" },
   messages: { label: "Messages", icon: "messages", lux: "messages" },
+  cupid: { label: "Cupid", icon: "sparkle", lux: "spark" },
   profile: { label: "Profile", icon: "profile", lux: "profile" },
 };
 

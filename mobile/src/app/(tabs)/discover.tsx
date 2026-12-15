@@ -25,6 +25,7 @@ import { SponsoredCard, useAd } from "@/components/Sponsored";
 
 const MODES = [
   ["recommended", "Top picks"],
+  ["picks", "Today's 5"],
   ["interests", "Shared interests"],
   ["intent", "Same goals"],
   ["compatibility", "Personality"],
