@@ -10,7 +10,9 @@ import { DATE_KINDS } from "@shared/constants";
 import * as ImagePicker from "expo-image-picker";
 import { BottomSheet, SheetAction } from "@/components/BottomSheet";
 import { CLOSING_NOTES, type ClosingNote } from "@shared/closeKindly";
-import { PhotoBubble, VoiceBubble, VoiceRecorder, appendVoice } from "@/components/ChatMedia";
+import { PhotoBubble, VideoBubble, VoiceBubble, VoiceRecorder, appendVoice } from "@/components/ChatMedia";
+import { appendVideo } from "@/lib/videoFile";
+import { STICKERS, STICKER_KEYS, type StickerKey } from "@shared/stickers";
 import { appendPhoto } from "@/lib/photoFile";
 import { IconButton } from "@/components/Button";
 import { Icon, VerifiedBadge } from "@/components/Icon";
@@ -49,6 +51,10 @@ export default function Chat() {
   const [callNote, setCallNote] = useState("");
   const [menu, setMenu] = useState(false);
   const [plus, setPlus] = useState(false);
+  const [stickers, setStickers] = useState(false);
+  const [search, setSearch] = useState(false);
+  const [searchQ, setSearchQ] = useState("");
+  const [searchRes, setSearchRes] = useState<{ id: string; mine: boolean; text: string; createdAt: string }[] | null>(null);
   const [msgAction, setMsgAction] = useState<Message | null>(null);
   const [recording, setRecording] = useState(false);
   const [sendingMedia, setSendingMedia] = useState(false);
@@ -187,6 +193,29 @@ export default function Chat() {
     await sendMedia(async (f) => { f.append("kind", "photo"); await appendPhoto(f, asset); });
   }
 
+  async function pickVideo() {
+    setPlus(false);
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["videos"], videoMaxDuration: 30, quality: 0.7 });
+    if (r.canceled || !r.assets?.[0]) return;
+    const a = r.assets[0];
+    const ms = a.duration ?? 0; // milliseconds
+    if (ms > 30_500) { setErr("Videos can be up to 30 seconds. Trim it and try again."); return; }
+    if ((a.fileSize ?? 0) > 15 * 1024 * 1024) { setErr("That video is too large. Keep it under 30 seconds."); return; }
+    await sendMedia(async (f) => { f.append("kind", "video"); f.append("ms", String(Math.round(ms))); await appendVideo(f, a); });
+  }
+
+  async function sendSticker(key: StickerKey) {
+    setStickers(false); setErr(""); haptic.light();
+    try { await api(`/api/matches/${id}/messages`, { body: { sticker: key } }); } catch (e: any) { setErr(e.message); haptic.warning(); }
+    msgs.refetch();
+  }
+
+  async function runSearch(q: string) {
+    setSearchQ(q);
+    if (q.trim().length < 2) { setSearchRes(null); return; }
+    try { setSearchRes((await api<{ results: { id: string; mine: boolean; text: string; createdAt: string }[] }>(`/api/matches/${id}/search?q=${encodeURIComponent(q.trim())}`)).results); } catch { setSearchRes([]); }
+  }
+
   async function react(m: Message, emoji: string | null) {
     haptic.light();
     if (emoji) setJustReacted({ id: m.id, emoji, at: Date.now() });
@@ -279,7 +308,13 @@ export default function Chat() {
               <T v="callout">{nextDate.status === "CONFIRMED" ? "Date confirmed" : nextDate.mine ? "Waiting for a reply" : "Date suggestion"} · {DATE_KINDS[nextDate.kind as keyof typeof DATE_KINDS]}</T>
               <T v="caption" tone="muted">{nextDate.place} · {new Date(nextDate.startsAt).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</T>
             </View>
-            {nextDate.status === "CONFIRMED" && checkinOn && (
+            {nextDate.status === "CONFIRMED" && nextDate.kind === "VIDEO" && callsOn && Math.abs(new Date(nextDate.startsAt).getTime() - Date.now()) < 60 * 60_000 && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Start the video date" onPress={() => startCall("VIDEO")}
+                style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: c.brand, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
+                <Icon name="video" size={16} color={c.brandText} /><T v="caption" strong style={{ color: c.brandText }}>Join</T>
+              </Pressable>
+            )}
+            {nextDate.status === "CONFIRMED" && nextDate.kind !== "VIDEO" && checkinOn && (
               <Pressable accessibilityRole="button" accessibilityLabel="Set up a safety check-in for this date"
                 onPress={() => router.push({ pathname: "/checkin/new", params: { matchId: id, datePlanId: nextDate.id, place: nextDate.place, startsAt: nextDate.startsAt } })}
                 style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: c.surface, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
@@ -376,14 +411,25 @@ export default function Chat() {
           const prev = items[index + 1];
           const grouped = prev && prev.mine === m.mine && prev.kind !== "SYSTEM";
           const report = () => router.push({ pathname: "/report", params: { userId: o?.id ?? "", name: o?.firstName ?? "", messageId: m.id } });
-          const photo = m.kind === "PHOTO" && m.media && !m.deleted;
+          const photo = (m.kind === "PHOTO" || m.kind === "VIDEO") && m.media && !m.deleted;
+          if (m.kind === "STICKER" && !m.deleted && m.body) {
+            const [emoji, ...line] = m.body.split(" ");
+            return (
+              <Pressable onLongPress={() => { if (!m.id.startsWith("tmp")) { haptic.medium(); setMsgAction(m); } }} accessibilityLabel={`Sticker: ${line.join(" ")}`}
+                style={{ alignItems: m.mine ? "flex-end" : "flex-start", marginTop: 10 }}>
+                <T style={{ fontSize: 56, lineHeight: 66 }}>{emoji}</T>
+                <T v="caption" tone="muted">{line.join(" ")}</T>
+              </Pressable>
+            );
+          }
           return (
             <Animated.View entering={FadeInUp.duration(160)} style={{ alignItems: m.mine ? "flex-end" : "flex-start", marginTop: grouped ? 2 : 10 }}>
               <Pressable onLongPress={() => { if (!m.deleted && !m.id.startsWith("tmp")) { haptic.medium(); setMsgAction(m); } }}
                 accessibilityHint={m.mine ? "Long press for options, such as delete or a heart" : "Long press to send a heart or report"}
                 style={photo ? { maxWidth: "80%" } : { maxWidth: "80%", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, borderBottomRightRadius: m.mine && !grouped ? 6 : 20, borderBottomLeftRadius: !m.mine && !grouped ? 6 : 20, backgroundColor: m.mine ? undefined : c.surface, overflow: "hidden", opacity: m.deleted ? 0.6 : 1 }}>
                 {m.mine && !photo && <LinearGradient colors={[...g.dusk]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} />}
-                {photo ? <PhotoBubble m={m} onReport={report} />
+                {photo && m.kind === "VIDEO" ? <VideoBubble m={m} onReport={report} />
+                  : photo ? <PhotoBubble m={m} onReport={report} />
                   : m.kind === "VOICE" && m.media && !m.deleted ? <VoiceBubble m={m} />
                   : <T style={{ color: m.mine ? "#FFFFFF" : c.text, fontStyle: m.deleted ? "italic" : "normal" }}>{m.deleted ? "Message deleted" : m.body}</T>}
               </Pressable>
@@ -452,14 +498,16 @@ export default function Chat() {
       <BottomSheet open={plus} onClose={() => setPlus(false)} title="Share">
         {cupidOn && <SheetAction label="Ask Cupid for ideas ✨" icon={<Icon name="sparkle" />} onPress={() => { setPlus(false); setCupid(true); }} />}
         <SheetAction label="Send a heart ❤️" icon={<Icon name="likes" />} onPress={() => { setPlus(false); void flirt("HEART"); }} />
+        <SheetAction label="Send a sticker 😊" icon={<Icon name="star" />} onPress={() => { setPlus(false); setStickers(true); }} />
         {mediaUnlocked ? (
           <>
             <SheetAction label="Send a photo" icon={<Icon name="image" />} onPress={() => pickPhoto(false)} />
             <SheetAction label="Take a photo" icon={<Icon name="camera" />} onPress={() => pickPhoto(true)} />
             <SheetAction label="Voice message" icon={<Icon name="mic" />} onPress={() => { setPlus(false); setErr(""); setRecording(true); }} />
+            <SheetAction label="Send a short video (up to 30 s)" icon={<Icon name="video" />} onPress={pickVideo} />
           </>
         ) : (
-          <T v="callout" tone="muted">Photos and voice messages unlock once you've both sent a message.</T>
+          <T v="callout" tone="muted">Photos, voice and video messages unlock once you've both sent a message.</T>
         )}
         <SheetAction label="Suggest a date" icon={<Icon name="calendar" />} onPress={() => { setPlus(false); router.push({ pathname: "/date/[matchId]", params: { matchId: id, name: o?.firstName ?? "" } }); }} />
       </BottomSheet>
@@ -489,9 +537,34 @@ export default function Chat() {
         )}
       </BottomSheet>
 
+      <BottomSheet open={stickers} onClose={() => setStickers(false)} title="Stickers">
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
+          {STICKER_KEYS.map((k) => (
+            <Pressable key={k} accessibilityRole="button" accessibilityLabel={`Send sticker: ${STICKERS[k].line}`} onPress={() => sendSticker(k)}
+              style={{ width: 76, alignItems: "center", paddingVertical: 8, borderRadius: 16, backgroundColor: c.raised }}>
+              <T style={{ fontSize: 34, lineHeight: 42 }}>{STICKERS[k].emoji}</T>
+              <T v="caption" tone="muted" center numberOfLines={2}>{STICKERS[k].line}</T>
+            </Pressable>
+          ))}
+        </View>
+      </BottomSheet>
+
+      <BottomSheet open={search} onClose={() => { setSearch(false); setSearchQ(""); setSearchRes(null); }} title="Search this chat">
+        <TextInput value={searchQ} onChangeText={runSearch} placeholder="Search messages" placeholderTextColor={c.faint} autoFocus accessibilityLabel="Search messages"
+          style={{ backgroundColor: c.raised, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, color: c.text, fontSize: 16 }} />
+        {searchRes && searchRes.length === 0 && <T tone="muted">No messages found.</T>}
+        {(searchRes ?? []).map((r) => (
+          <View key={r.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderColor: c.line, gap: 2 }}>
+            <T v="caption" tone="muted">{r.mine ? "You" : o?.firstName ?? "Them"} · {new Date(r.createdAt).toLocaleDateString([], { day: "numeric", month: "short" })}</T>
+            <T>{r.text}</T>
+          </View>
+        ))}
+      </BottomSheet>
+
       <BottomSheet open={menu} onClose={() => setMenu(false)} title="Safety">
         <SheetAction label={`Report ${o?.firstName ?? ""}`} tone="alert" icon={<Icon name="flag" color={c.alert} />} onPress={() => { setMenu(false); router.push({ pathname: "/report", params: { userId: o?.id ?? "", name: o?.firstName ?? "" } }); }} />
         <SheetAction label={`Block ${o?.firstName ?? ""}`} tone="alert" icon={<Icon name="block" color={c.alert} />} onPress={async () => { setMenu(false); await api("/api/blocks", { body: { userId: o?.id } }).catch(() => {}); qc.invalidateQueries({ queryKey: ["matches"] }); router.back(); }} />
+        <SheetAction label="Search this chat" icon={<Icon name="eye" />} onPress={() => { setMenu(false); setSearch(true); }} />
         <SheetAction label="Chat theme & animations" icon={<Icon name="sparkle" />} onPress={() => { setMenu(false); setThemeSheet(true); }} />
         <SheetAction label={msgs.data?.muted ? "Unmute notifications" : "Mute notifications"} icon={<Icon name="bell" />} onPress={async () => { setMenu(false); await api(`/api/matches/${id}/mute`, { body: { muted: !msgs.data?.muted } }).catch(() => {}); msgs.refetch(); }} />
         <SheetAction label="Delete my messages here" icon={<Icon name="trash" />} onPress={async () => { setMenu(false); await api("/api/privacy/messages", { body: { matchId: id } }).catch(() => {}); msgs.refetch(); }} />

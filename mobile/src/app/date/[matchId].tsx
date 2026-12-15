@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, View, Pressable } from "react-native";
 import { DATE_KINDS } from "@shared/constants";
 import { Button } from "@/components/Button";
 import { T } from "@/components/Text";
@@ -9,7 +9,7 @@ import { Banner, Chip, Field, Screen, SheetHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 
-const EMOJI: Record<string, string> = { COFFEE: "☕", MEAL: "🍽️", WALK: "🌳", ACTIVITY: "🎳", OTHER: "✨" };
+const EMOJI: Record<string, string> = { COFFEE: "☕", MEAL: "🍽️", WALK: "🌳", ACTIVITY: "🎳", VIDEO: "🎥", OTHER: "✨" };
 const TIMES = [["Morning", 10], ["Lunch", 13], ["Afternoon", 16], ["Evening", 19]] as const;
 
 export default function DatePlanner() {
@@ -28,7 +28,7 @@ export default function DatePlanner() {
     const d = new Date(days[day]); d.setHours(hour, 0, 0, 0);
     setErr(""); setBusy(true);
     try {
-      await api(`/api/matches/${matchId}/dates`, { body: { kind, place: place.trim(), startsAt: d.toISOString(), note: note.trim() || undefined } });
+      await api(`/api/matches/${matchId}/dates`, { body: { kind, place: kind === "VIDEO" ? undefined : place.trim(), startsAt: d.toISOString(), note: note.trim() || undefined } });
       haptic.success();
       qc.invalidateQueries({ queryKey: ["match", matchId] });
       qc.invalidateQueries({ queryKey: ["messages", matchId] });
@@ -48,7 +48,10 @@ export default function DatePlanner() {
               {Object.entries(DATE_KINDS).map(([k, l]) => <Chip key={k} label={l} emoji={EMOJI[k]} selected={kind === k} onPress={() => setKind(k)} />)}
             </View>
           </View>
-          <Field label="Where" value={place} onChangeText={setPlace} placeholder="Venue and area, e.g. Blue Tokai, Champa Gali" maxLength={120} />
+          {kind === "VIDEO"
+            ? <T tone="muted">A video date happens in a Twofold video call. You'll both get a reminder, and a Join button appears in the chat around the time.</T>
+            : <Field label="Where" value={place} onChangeText={setPlace} placeholder="Venue and area, e.g. Blue Tokai, Champa Gali" maxLength={120} />}
+          {kind !== "VIDEO" && <Pressable accessibilityRole="button" onPress={() => router.push("/cupid")}><T v="callout" tone="brand">✨ Need ideas? Ask Cupid for date ideas</T></Pressable>}
           <View style={{ gap: 8 }}>
             <T v="callout" tone="muted">When</T>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -64,7 +67,7 @@ export default function DatePlanner() {
           {err ? <Banner tone="alert">{err}</Banner> : null}
         </ScrollView>
         <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}>
-          <Button title="Send suggestion" size="lg" full loading={busy} disabled={place.trim().length < 2} onPress={send} />
+          <Button title="Send suggestion" size="lg" full loading={busy} disabled={kind !== "VIDEO" && place.trim().length < 2} onPress={send} />
         </View>
       </KeyboardAvoidingView>
     </Screen>

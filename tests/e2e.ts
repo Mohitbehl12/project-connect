@@ -1087,6 +1087,47 @@ async function main() {
     const anyway = await P2.post(`/api/matches/${mm}/messages`, { body: "you are so stupid", confirmed: true });
     check("…but can still be sent (and is still screened)", anyway.status === 201 && anyway.data?.flagged === true, anyway.data);
 
+    // ── Batch 2: stickers, chat search, short video messages, video dates and reminders
+    const stk = await P1.post(`/api/matches/${mm}/messages`, { sticker: "coffee" });
+    check("a sticker is sent", stk.status === 201, stk.data);
+    const sm = ((await P2.get(`/api/matches/${mm}/messages`)).data?.messages ?? []).find((m: any) => m.id === stk.data?.id);
+    check("it arrives as a sticker with its emoji and line", sm?.kind === "STICKER" && /^☕ /.test(sm.body ?? ""), sm);
+    check("unknown stickers are refused", (await P1.post(`/api/matches/${mm}/messages`, { sticker: "nope" })).status === 422);
+    check("an empty message is still refused", (await P1.post(`/api/matches/${mm}/messages`, {})).status === 422);
+    const srch = await P1.get(`/api/matches/${mm}/search?q=nikhil`);
+    check("search finds a message in this chat (case-insensitive)", srch.status === 200 && srch.data.results.some((r: any) => r.text === "Hi Nikhil!" && r.mine === true), srch.data);
+    check("search needs at least 2 letters", (await P1.get(`/api/matches/${mm}/search?q=n`)).status === 422);
+    check("outsiders can't search the chat", (await O.get(`/api/matches/${mm}/search?q=nikhil`)).status === 404);
+    const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom", "latin1"), Buffer.alloc(6000, 3)]);
+    const unver = await P1.upload(`/api/matches/${mm}/media`, { kind: "video", ms: "8000", file: mp4 });
+    check("videos need a verified profile", unver.status === 403 && unver.data?.code === "verification_required", unver.data);
+    await dbc.execute({ sql: "update users set selfie_status = 'VERIFIED' where id = ?", args: [p1] });
+    check("…and are rejected if they aren't really video", (await P1.upload(`/api/matches/${mm}/media`, { kind: "video", ms: "8000", file: Buffer.alloc(3000, 1) })).data?.code === "bad_video");
+    check("…or longer than 30 seconds", (await P1.upload(`/api/matches/${mm}/media`, { kind: "video", ms: "45000", file: mp4 })).data?.code === "too_long");
+    const vid = await P1.upload(`/api/matches/${mm}/media`, { kind: "video", ms: "8000", file: mp4 });
+    check("a verified member sends a short video", vid.status === 201, vid.data);
+    const vmsg = ((await P2.get(`/api/matches/${mm}/messages`)).data?.messages ?? []).find((m: any) => m.id === vid.data?.id);
+    check("it arrives as a video with its length and a private link", vmsg?.kind === "VIDEO" && vmsg.media?.ms === 8000 && /\/api\/media\/chatv\//.test(vmsg.media?.url ?? ""), vmsg);
+    const vres = await fetch(new URL(vmsg?.media?.url ?? "/", BASE));
+    check("it's served as video, not audio", vres.status === 200 && vres.headers.get("content-type") === "video/mp4", vres.headers.get("content-type"));
+    check("P2 turns off video messages", (await P2.put("/api/preferences", { videoMessages: false })).status === 200);
+    const off = await P1.upload(`/api/matches/${mm}/media`, { kind: "video", ms: "5000", file: mp4 });
+    check("…and then no videos can be sent to them", off.status === 403 && off.data?.code === "videos_off", off.data);
+    await P2.put("/api/preferences", { videoMessages: true });
+
+    const vd = await P1.post(`/api/matches/${mm}/dates`, { kind: "VIDEO", startsAt: new Date(Date.now() + 60 * 60_000).toISOString() });
+    check("a video date needs no venue", vd.status === 201, vd.data);
+    check("…and the venue is the video call", (await P1.get(`/api/matches/${mm}`)).data?.dates?.find((d: any) => d.id === vd.data?.id)?.place === "Video call on Twofold");
+    check("in-person dates still need a place", (await P1.post(`/api/matches/${mm}/dates`, { kind: "COFFEE", startsAt: new Date(Date.now() + 86400_000).toISOString() })).status === 422);
+    await P2.patch(`/api/dates/${vd.data?.id}`, { action: "confirm" });
+    const cron = async () => (await fetch(`${BASE}/api/cron/billing`, { method: "POST", headers: { "x-cron-secret": envVal("CRON_SECRET") } })).json();
+    const j1 = await cron();
+    check("the scheduled job sends the hour-before reminder", (j1.dateReminders?.hour ?? 0) >= 1, j1.dateReminders);
+    const note2 = ((await P2.get("/api/notifications")).data?.notifications ?? []).find((n: any) => /about an hour/.test(n.title ?? ""));
+    check("both people get it, pointing to the chat", !!note2 && /video call/.test(note2.body ?? ""), note2);
+    const j2 = await cron();
+    check("…only once", (j2.dateReminders?.hour ?? 0) === 0, j2.dateReminders);
+
     await P1.del(`/api/messages/${sentPhoto.data?.id}`);
     check("deleting a photo message deletes the photo", (await fetch(photoUrl)).status === 404);
 

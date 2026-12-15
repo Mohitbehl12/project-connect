@@ -31,9 +31,9 @@ export const PATCH = route<{ id: string }>(async ({ req, user, params }) => {
   } else {
     const startsAt = new Date(b.startsAt);
     if (startsAt.getTime() < Date.now() + 30 * 60_000) throw new ApiError(422, "startsAt: Pick a time at least 30 minutes from now.", "validation");
-    if (b.place) validatePlace(b.place);
+    if (b.place && plan.kind !== "VIDEO") validatePlace(b.place);
     // Rescheduling hands the plan back to the other person to confirm.
-    await db.update(schema.datePlans).set({ status: "PROPOSED", startsAt, place: b.place ?? plan.place, proposerId: user.id, updatedAt: new Date() })
+    await db.update(schema.datePlans).set({ status: "PROPOSED", startsAt, place: plan.kind === "VIDEO" ? plan.place : b.place ?? plan.place, proposerId: user.id, remindedDayAt: null, remindedHourAt: null, updatedAt: new Date() })
       .where(eq(schema.datePlans.id, plan.id));
     summary = "Suggested a new time for the date";
   }
