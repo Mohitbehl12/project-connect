@@ -99,6 +99,27 @@ function Settings() {
         <div><button className="btn-primary mt-4" disabled={!staff.permissions.includes("config.edit")} onClick={() => save({ config: { "moderation.photoScreening": cfg["moderation.photoScreening"] } }, "Photo checks")}>Save photo checks</button></div>
       </section>
 
+      <section className="panel mt-6 p-5">
+        <h2 className="text-lg font-bold">AI compatibility report</h2>
+        <p className="mt-1 text-sm text-ink-soft">“Is he right for you?” on profiles. The score comes from the matching engine; the written report uses the Claude API once ANTHROPIC_API_KEY is in the server settings, and a simpler rule-based report until then. Only what the member can already see on the other profile is used.</p>
+        <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-ink" checked={cfg["compat.ai.enabled"] !== false} onChange={(e) => setCfg({ ...cfg, "compat.ai.enabled": e.target.checked })} />Show the report button</label>
+        <select aria-label="Who can ask for a report" className="input mt-3 max-w-md" value={cfg["compat.ai.audience"] ?? "WOMEN_VIEWING_MEN"} onChange={(e) => setCfg({ ...cfg, "compat.ai.audience": e.target.value })}>
+          <option value="WOMEN_VIEWING_MEN">Women, about men’s profiles</option>
+          <option value="EVERYONE">Everyone, about anyone</option>
+        </select>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          {([
+            ["compat.ai.freeDaily", "AI uses a day, free plan"],
+            ["compat.ai.premiumDaily", "AI uses a day, paid plans (fair-use cap)"],
+            ["compat.ai.questionsPerReport", "Follow-up questions per report"],
+          ] as const).map(([k, label]) => (
+            <div key={k}><label htmlFor={k} className="label">{label}</label>
+              <input id={k} type="number" min={0} className="input max-w-32" value={cfg[k] ?? 0} onChange={(e) => setCfg({ ...cfg, [k]: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
+          ))}
+        </div>
+        <div><button className="btn-primary mt-4" disabled={!staff.permissions.includes("config.edit")} onClick={() => save({ config: Object.fromEntries(["compat.ai.enabled", "compat.ai.audience", "compat.ai.freeDaily", "compat.ai.premiumDaily", "compat.ai.questionsPerReport"].map((k) => [k, k === "compat.ai.enabled" ? cfg[k] !== false : cfg[k]])) }, "AI compatibility settings")}>Save AI compatibility settings</button></div>
+      </section>
+
       {staff.permissions.includes("config.edit") && <BackupsPanel />}
 
       <section className="panel mt-6 p-5">

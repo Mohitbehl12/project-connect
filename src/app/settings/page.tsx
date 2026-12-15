@@ -93,6 +93,7 @@ function Settings() {
             <Toggle label="Show me in For you" description="Turn off to pause. Your matches can still message you." checked={prefs.discoverable !== false} onChange={(v) => setPref("discoverable", v)} />
             <Toggle label="Show when I'm active" checked={prefs.showOnline !== false} onChange={(v) => setPref("showOnline", v)} />
             <Toggle label="Send read receipts" checked={prefs.readReceipts !== false} onChange={(v) => setPref("readReceipts", v)} />
+            <Toggle label="Allow AI compatibility reports about me" description="Lets members ask for a private report on how well you match. Off: no new reports, and existing ones are deleted." checked={prefs.aiCompatibility !== false} onChange={(v) => setPref("aiCompatibility", v)} />
             <AdsToggle />
             <Toggle label="Incognito" description={me.features.incognito ? "Only people you've liked can see you." : "Only people you've liked can see you. Part of Premium Plus."} checked={!!prefs.incognito} disabled={!me.features.incognito} onChange={(v) => setPref("incognito", v)} />
           </div>

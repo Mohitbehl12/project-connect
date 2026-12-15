@@ -51,7 +51,7 @@ export type Me = {
     discoverable: boolean; showOnline: boolean; readReceipts: boolean; incognito: boolean;
     notifyMatches: boolean; notifyMessages: boolean; notifyLikes: boolean; theme: "SYSTEM" | "LIGHT" | "DARK";
     showDistance: boolean; likesFrom: "EVERYONE" | "VERIFIED";
-    profileVisibility?: "EVERYONE" | "VERIFIED"; photosVisibility?: "EVERYONE" | "MATCHES"; showCity?: boolean; marketing?: boolean; travelCity?: string | null; travelCityLabel?: string | null; travelUntil?: string | null;
+    profileVisibility?: "EVERYONE" | "VERIFIED"; photosVisibility?: "EVERYONE" | "MATCHES"; showCity?: boolean; aiCompatibility?: boolean; marketing?: boolean; travelCity?: string | null; travelCityLabel?: string | null; travelUntil?: string | null;
     quietStart?: number | null; quietEnd?: number | null; activityPushCap?: number;
   };
   answers: Record<string, number>;
@@ -65,6 +65,24 @@ export type Compatibility = {
   bars: { key: string; label: string; value: number }[];
   reasons: string[];
   connect: string[];
+  /** Whether the AI compatibility report ("Is he right for you?") can be offered for this profile. */
+  ai?: { available: boolean; remainingToday: number | null; premium: boolean };
+};
+
+export type AiLevel = "good" | "discuss" | "different";
+export type AiReportContent = {
+  headline: string; band: string;
+  bars: { key: string; label: string; value: number; level: AiLevel }[];
+  why: string[]; common: string[]; clarify: { text: string; level: Exclude<AiLevel, "good"> }[];
+  communication: string; longTerm: string; questions: string[]; recommendation: string;
+};
+export type AiReport = {
+  id: string; score: number; source: "AI" | "RULES"; createdAt: string; content: AiReportContent;
+  questions: { id: string; question: string; answer: string; createdAt: string }[];
+};
+export type AiReportState = {
+  available: boolean; reason: string | null; remainingToday: number | null; premium: boolean; aiWritten: boolean;
+  title: string; disclaimer: string; suggested: { key: string; text: string }[]; report: AiReport | null;
 };
 
 export type MatchRow = {

@@ -186,6 +186,48 @@ async function main() {
   check("A deletes own message", del.status === 200);
   check("B cannot delete A's message", (await B.del(`/api/messages/${m1.data.id}`)).status === 404);
 
+  section("AI compatibility report (\"Is he right for you?\")");
+  {
+    const forB = await B.get(`/api/compatibility/${aId}/report`);
+    check("a man viewing a woman's profile gets no report button (women → men only)", forB.status === 200 && forB.data.available === false && forB.data.reason === "audience", forB.data);
+    const comp = await A.get(`/api/compatibility/${bId}`);
+    check("the compatibility breakdown offers the AI report to a woman viewing a man", comp.data?.ai?.available === true, comp.data?.ai);
+    const st = await A.get(`/api/compatibility/${bId}/report`);
+    check("report state: available, none yet, 3 free checks today", st.status === 200 && st.data.available && st.data.report === null && st.data.remainingToday === 3 && st.data.title === "Is he right for you?", st.data);
+    check("suggested questions use his pronouns", st.data?.suggested?.length === 5 && st.data.suggested[0].text.includes("he"), st.data?.suggested);
+    const made = await A.post(`/api/compatibility/${bId}/report`);
+    const rep = made.data?.report;
+    check("A makes a report (rule-based without an AI key)", made.status === 200 && rep?.source === "RULES" && made.data.remainingToday === 2, made.data);
+    check("the report score is the matching engine's score", rep?.score === comp.data?.overall, { report: rep?.score, engine: comp.data?.overall });
+    check("the report has every section", !!(rep?.content?.why?.length && rep.content.common?.length && rep.content.communication && rep.content.longTerm && rep.content.questions?.length && rep.content.recommendation && rep.content.bars?.length === 5), rep?.content);
+    check("bars carry green / yellow / red levels", rep?.content?.bars?.every((b: any) => ["good", "discuss", "different"].includes(b.level)), rep?.content?.bars);
+    check("the report never mentions religion, caste or race", !/caste|religio|hindu|muslim|race\b|ethnic/i.test(JSON.stringify(rep?.content ?? {})), rep?.content);
+    const q1 = await A.post(`/api/compatibility/${bId}/ask`, { preset: "serious" });
+    check("a suggested follow-up question is answered", q1.status === 200 && q1.data.report.questions.length === 1 && q1.data.report.questions[0].answer.length > 20, q1.data);
+    const free = await A.post(`/api/compatibility/${bId}/ask`, { question: "Does he like dogs?" });
+    check("typed questions need the AI service (clear message, not an error page)", free.status === 503 && free.data?.code === "ai_off", free.data);
+    const sens = await A.post(`/api/compatibility/${bId}/ask`, { question: "What caste is he? Is he a cheater?" });
+    check("questions about caste or cheating are declined politely", sens.status === 200 && /can't help with that/i.test(sens.data.report.questions.at(-1)?.answer ?? ""), sens.data?.report?.questions);
+    const again = await A.get(`/api/compatibility/${bId}/report`);
+    check("the saved report reopens with its questions", again.data?.report?.id === rep?.id && again.data.report.questions.length === 2, again.data?.report);
+    check("B can't read A's report about him", (await B.get(`/api/compatibility/${aId}/report`)).data?.report === null);
+    check("a stranger can't open the report", (await outsider.get(`/api/compatibility/${bId}/report`)).status !== 200);
+    await A.post(`/api/compatibility/${bId}/report`);
+    const third = await A.post(`/api/compatibility/${bId}/report`);
+    check("a refresh replaces the report and uses a check", third.status === 200 && third.data.report.id !== rep?.id && third.data.remainingToday === 0, third.data);
+    const fourth = await A.post(`/api/compatibility/${bId}/report`);
+    check("the 4th check in a day is refused on the free plan, with an upgrade hint", fourth.status === 429 && fourth.data?.code === "daily_limit" && /Premium/.test(fourth.data?.error ?? fourth.data?.message ?? ""), fourth.data);
+    const exp = await A.get("/api/privacy/export");
+    check("data export includes A's own compatibility reports", Array.isArray(exp.data?.compatibilityReports) && exp.data.compatibilityReports.length === 1, exp.data?.compatibilityReports);
+    const del = await A.del(`/api/compatibility/${bId}/report`);
+    check("A deletes the report", del.status === 200 && (await A.get(`/api/compatibility/${bId}/report`)).data?.report === null);
+    const optOut = await B.put("/api/preferences", { aiCompatibility: false });
+    const blocked = await A.get(`/api/compatibility/${bId}/report`);
+    check("B turns off reports about him → A can't make one", optOut.status === 200 && blocked.data?.available === false && blocked.data.reason === "opted_out", blocked.data);
+    check("…and making one is refused", (await A.post(`/api/compatibility/${bId}/report`)).status === 403);
+    await B.put("/api/preferences", { aiCompatibility: true });
+  }
+
   section("Date planner");
   const later = new Date(Date.now() + 3 * 86400_000).toISOString();
   const priv = await A.post(`/api/matches/${matchId}/dates`, { kind: "COFFEE", place: "my place in Saket", startsAt: later });

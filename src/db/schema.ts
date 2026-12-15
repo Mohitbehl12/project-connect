@@ -102,6 +102,8 @@ export const preferences = sqliteTable("preferences", {
   quietStart: integer("quiet_start"), // local hour 0–23 when pushes stop (null = no quiet hours); in-app notifications still arrive
   quietEnd: integer("quiet_end"), // local hour 0–23 when pushes resume
   activityPushCap: integer("activity_push_cap").notNull().default(0), // max like/match pushes a day (0 = no limit)
+  // Off → nobody can create an AI compatibility report about this member, and existing ones stop opening.
+  aiCompatibility: bool("ai_compatibility").notNull().default(true),
 });
 
 export const personalityAnswers = sqliteTable("personality_answers", {
@@ -497,6 +499,39 @@ export const nominees = sqliteTable("nominees", {
   createdAt: now("created_at"),
   updatedAt: now("updated_at"),
 });
+
+/**
+ * AI compatibility reports ("Is he right for you?"). Private to the member who asked (viewer); the person they
+ * are about (subject) never sees them. One current report per pair. The written report is sealed (encrypted) with
+ * the field keys; the score is not secret (it is the same score the viewer already sees on the profile).
+ */
+export const compatibilityReports = sqliteTable("compatibility_reports", {
+  id: id(),
+  viewerId: text("viewer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  subjectId: text("subject_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  score: integer("score").notNull(),
+  content: text("content").notNull(), // sealed JSON: bars and report sections
+  source: text("source").notNull(), // AI | RULES
+  model: text("model"), // AI model name when source = AI
+  createdAt: now("created_at"),
+}, (t) => [uniqueIndex("cr_pair").on(t.viewerId, t.subjectId), index("cr_subject").on(t.subjectId)]);
+
+export const compatibilityQuestions = sqliteTable("compatibility_questions", {
+  id: id(),
+  reportId: text("report_id").notNull().references(() => compatibilityReports.id, { onDelete: "cascade" }),
+  question: text("question").notNull(), // sealed
+  answer: text("answer").notNull(), // sealed
+  source: text("source").notNull(), // AI | RULES
+  createdAt: now("created_at"),
+}, (t) => [index("cq_report").on(t.reportId)]);
+
+/** One row per AI use (a report or a follow-up answer), for the daily allowance. Kept 30 days. */
+export const aiUsage = sqliteTable("ai_usage", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(), // COMPAT_REPORT | COMPAT_QUESTION
+  createdAt: now("created_at"),
+}, (t) => [index("ai_usage_user_time").on(t.userId, t.createdAt)]);
 
 export const photos = sqliteTable("photos", {
   id: id(),

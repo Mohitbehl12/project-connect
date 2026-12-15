@@ -38,6 +38,10 @@ export function vendors(): Vendor[] {
       data: "Phone number and one-time code", why: "To verify your phone number", where: "India", security: "DLT-registered templates; TLS", retention: "Per MSG91's policy" },
     { id: "sightengine", name: "Sightengine", purpose: "Automated photo safety check (nudity/violence)", required: false, active: on("SIGHTENGINE_USER", "SIGHTENGINE_SECRET"),
       data: "The photo being checked", why: "To keep explicit images out", where: "European Union", security: "TLS; images not kept by provider per its terms", retention: "Not kept after the check (per provider terms — confirm in DPA)" },
+    { id: "anthropic", name: "Anthropic (Claude API)", purpose: "Writes the AI compatibility report (\"Is he right for you?\") when a member asks for one", required: false, active: on("ANTHROPIC_API_KEY"),
+      data: "The asking member's own profile and the other member's public profile card (what the member can already see), plus the compatibility breakdown. No contact details, photos, location coordinates or messages",
+      why: "To explain a compatibility score in plain words", where: "United States", security: "TLS; API key kept on the server; reports stored encrypted on our side",
+      retention: "Not used to train models; API inputs and outputs kept for a limited time for safety, per Anthropic's commercial terms (confirm in DPA)" },
     { id: "redis", name: "Redis (hosted)", purpose: "Live chat events and rate limits across servers", required: false, active: on("REDIS_URL"),
       data: "Short-lived signals (\"chat X changed\", counters). No message text", why: "To run more than one server", where: "Provider region", security: "TLS / private network", retention: "Minutes" },
   ];
