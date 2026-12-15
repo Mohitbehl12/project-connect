@@ -28,6 +28,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="explore" />
       <Tabs.Screen name="matches" />
       <Tabs.Screen name="messages" />
+      <Tabs.Screen name="cupid" />
       <Tabs.Screen name="profile" />
     </Tabs>
   );

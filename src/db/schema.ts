@@ -525,6 +525,18 @@ export const compatibilityQuestions = sqliteTable("compatibility_questions", {
   createdAt: now("created_at"),
 }, (t) => [index("cq_report").on(t.reportId)]);
 
+/**
+ * The member's conversation with Cupid, the AI dating assistant. Private to the member; sealed at rest.
+ * Kept until the member clears it (and with the account). Only the latest 40 turns are shown or sent on.
+ */
+export const assistantMessages = sqliteTable("assistant_messages", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: text("role").notNull(), // USER | ASSISTANT
+  content: text("content").notNull(), // sealed JSON: { text, task, matchName?, ideas?, source }
+  createdAt: now("created_at"),
+}, (t) => [index("am_user_time").on(t.userId, t.createdAt)]);
+
 /** One row per AI use (a report or a follow-up answer), for the daily allowance. Kept 30 days. */
 export const aiUsage = sqliteTable("ai_usage", {
   id: id(),

@@ -9,6 +9,7 @@ import { api, useApi } from "@/lib/client";
 
 const MODES = [
   ["recommended", "Best fit"],
+  ["picks", "Today's 5"],
   ["compatibility", "Personality"],
   ["interests", "Shared interests"],
   ["intent", "Same goals"],

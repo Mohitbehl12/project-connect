@@ -25,10 +25,10 @@ export const LEGAL_DOCS = [
  * is still exactly a draft we shipped (matched by its SHA-256 hash) — text edited in Admin → Legal is never touched.
  */
 const PRIOR_DRAFT_HASHES: Record<string, string[]> = {
-  privacy: ["b02134ce9ab977eea49c2f76880badb4fee312e84d2ac6e1ac84558923eed0fe", "d8c3d18b5a68c19c9ad9b4344918ad9240ac6338a5fa1883318eda4d141056dd"],
+  privacy: ["b02134ce9ab977eea49c2f76880badb4fee312e84d2ac6e1ac84558923eed0fe", "d8c3d18b5a68c19c9ad9b4344918ad9240ac6338a5fa1883318eda4d141056dd", "57aac096fb087d3bcb71ff8310d9f15314d4cb03ed4ee6e212dbc3101a4a57db"],
 };
 const REVISION_NOTES: Record<string, string> = {
-  privacy: "Adds the AI compatibility report to section 4 (what it uses, that it is private and deletable, and how to stop reports about you) and section 5A on sponsored ads. Not yet reviewed by a lawyer.",
+  privacy: "Adds Cupid, the AI dating assistant, and the AI compatibility report to section 4 (what they use, that they are private and deletable, and how to stop reports about you), and section 5A on sponsored ads. Not yet reviewed by a lawyer.",
 };
 const sha = (s: string) => createHash("sha256").update(String(s).trim()).digest("hex");
 

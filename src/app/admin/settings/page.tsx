@@ -120,6 +120,19 @@ function Settings() {
         <div><button className="btn-primary mt-4" disabled={!staff.permissions.includes("config.edit")} onClick={() => save({ config: Object.fromEntries(["compat.ai.enabled", "compat.ai.audience", "compat.ai.freeDaily", "compat.ai.premiumDaily", "compat.ai.questionsPerReport"].map((k) => [k, k === "compat.ai.enabled" ? cfg[k] !== false : cfg[k]])) }, "AI compatibility settings")}>Save AI compatibility settings</button></div>
       </section>
 
+      <section className="panel mt-6 p-5">
+        <h2 className="text-lg font-bold">Cupid, the AI dating assistant</h2>
+        <p className="mt-1 text-sm text-ink-soft">Suggestions only: openers, replies, profile tips, date ideas. Rule-based answers are unlimited; AI-written answers (with ANTHROPIC_API_KEY) count against these daily allowances.</p>
+        <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-ink" checked={cfg["assistant.enabled"] !== false} onChange={(e) => setCfg({ ...cfg, "assistant.enabled": e.target.checked })} />Show Cupid to members</label>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {([["assistant.freeDaily", "AI answers a day, free plan"], ["assistant.premiumDaily", "AI answers a day, paid plans (fair-use cap)"]] as const).map(([k, label]) => (
+            <div key={k}><label htmlFor={k} className="label">{label}</label>
+              <input id={k} type="number" min={0} className="input max-w-32" value={cfg[k] ?? 0} onChange={(e) => setCfg({ ...cfg, [k]: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></div>
+          ))}
+        </div>
+        <div><button className="btn-primary mt-4" disabled={!staff.permissions.includes("config.edit")} onClick={() => save({ config: { "assistant.enabled": cfg["assistant.enabled"] !== false, "assistant.freeDaily": cfg["assistant.freeDaily"], "assistant.premiumDaily": cfg["assistant.premiumDaily"] } }, "Cupid settings")}>Save Cupid settings</button></div>
+      </section>
+
       {staff.permissions.includes("config.edit") && <BackupsPanel />}
 
       <section className="panel mt-6 p-5">

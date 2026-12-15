@@ -228,6 +228,39 @@ async function main() {
     await B.put("/api/preferences", { aiCompatibility: true });
   }
 
+  section("Cupid, the AI dating assistant; Today's 5; recently active");
+  {
+    const st = await A.get("/api/assistant");
+    check("Cupid opens with quick actions and A's matches", st.status === 200 && st.data.quick?.length === 7 && st.data.matches?.some((m: any) => m.id === matchId) && st.data.turns.length === 0, st.data);
+    const needs = await A.post("/api/assistant", { task: "opener" });
+    check("tailored help asks for a match first", needs.status === 422 && needs.data?.code === "needs_match", needs.data);
+    const op = await A.post("/api/assistant", { task: "opener", matchId });
+    const opT = op.data?.turns ?? [];
+    check("openers for a match (suggestions, tied to the chat)", op.status === 200 && opT.length === 2 && opT[0].role === "USER" && opT[1].ideas?.length >= 2 && opT[1].matchId === matchId, op.data);
+    const rp = await A.post("/api/assistant", { task: "reply", matchId });
+    check("reply ideas for the match's last message", rp.status === 200 && rp.data.turns[1].ideas.length >= 1, rp.data);
+    const pf = await A.post("/api/assistant", { task: "profile" });
+    check("profile review with concrete tips and bio ideas", pf.status === 200 && /complete/.test(pf.data.turns[1].text) && pf.data.turns[1].ideas.length >= 2, pf.data?.turns?.[1]);
+    const fd = await A.post("/api/assistant", { task: "first_date" });
+    check("first-date questions", fd.status === 200 && fd.data.turns[1].ideas.length >= 4, fd.data);
+    const rs = await A.post("/api/assistant", { task: "respectful", text: "Text me on 98765 43210 tonight" });
+    check("\"say it respectfully\" warns against sharing a number early", rs.status === 200 && /contact details/.test(rs.data.turns[1].text), rs.data?.turns?.[1]);
+    const sens = await A.post("/api/assistant", { task: "ask", text: "Is he from a good caste?" });
+    check("questions about caste are declined", sens.status === 200 && /can't help with that/i.test(sens.data.turns[1].text), sens.data?.turns?.[1]);
+    const fit = await A.post("/api/assistant", { task: "fit", profileId: bId });
+    check("\"does this profile match my preferences\" answers with the essentials and the score", fit.status === 200 && /essentials/.test(fit.data.turns[1].text) && /\/100/.test(fit.data.turns[1].text), fit.data?.turns?.[1]);
+    check("the conversation is saved for A only", (await A.get("/api/assistant")).data?.turns?.length === 14 && (await B.get("/api/assistant")).data?.turns?.length === 0);
+    const exp = await A.get("/api/privacy/export");
+    check("data export includes the Cupid conversation", Array.isArray(exp.data?.cupidAssistant) && exp.data.cupidAssistant.length === 14);
+    await A.del("/api/assistant");
+    check("A clears the conversation", (await A.get("/api/assistant")).data?.turns?.length === 0);
+    const picks = await A.get("/api/discovery?mode=picks");
+    check("Today's 5 returns at most five picks, best first", picks.status === 200 && picks.data.cards.length <= 5 && picks.data.cards.every((c: any, i: number, a: any[]) => i === 0 || (a[i - 1].score ?? 0) >= (c.score ?? 0)), picks.data?.cards?.map((c: any) => c.score));
+    const act = await A.get("/api/discovery?mode=recommended&active=1");
+    const all = await A.get("/api/discovery?mode=recommended");
+    check("recently active filter narrows (or keeps) the list", act.status === 200 && act.data.totalAvailable <= all.data.totalAvailable, { active: act.data?.totalAvailable, all: all.data?.totalAvailable });
+  }
+
   section("Date planner");
   const later = new Date(Date.now() + 3 * 86400_000).toISOString();
   const priv = await A.post(`/api/matches/${matchId}/dates`, { kind: "COFFEE", place: "my place in Saket", startsAt: later });
