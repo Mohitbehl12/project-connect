@@ -14,8 +14,9 @@ import { addRiskSignal } from "@/lib/risk";
 import { isMuted } from "@/lib/matches";
 import { notify } from "@/lib/notify";
 import { bumpChat, setTyping } from "@/lib/realtime";
-import { mediaFor } from "@/lib/chatMedia";
+import { HELD_TEXT, isHeld, mediaFor } from "@/lib/chatMedia";
 import { count, inArray } from "drizzle-orm";
+import { STICKER_KEYS, stickerText, type StickerKey } from "@/lib/stickers";
 
 /**
  * Messages. The app learns about changes instantly through /wait (long polling, lib/realtime) and then
@@ -52,11 +53,12 @@ export const GET = route<{ id: string }>(async ({ req, user, params }) => {
     messages: rows.map((m, i) => {
       const mine = m.senderId === user.id;
       const flags = (m.flags ? m.flags.split(",") : []) as Flag[];
+      const held = isHeld(m.flags);
       return {
         id: m.id,
         mine,
-        kind: m.kind,
-        body: m.deletedAt ? null : openSafe(m.body, m.matchId),
+        kind: held ? "TEXT" : m.kind,
+        body: m.deletedAt ? null : held ? HELD_TEXT : openSafe(m.body, m.matchId),
         deleted: !!m.deletedAt,
         createdAt: m.createdAt,
         read: mine && showReceipts ? !!m.readAt : undefined,
@@ -72,18 +74,26 @@ export const GET = route<{ id: string }>(async ({ req, user, params }) => {
   });
 }, { allowSuspended: true });
 
-const Body = z.object({ body: z.string().trim().min(1, "Write a message first").max(2000), confirmed: z.boolean().optional() });
+const Body = z.object({
+  body: z.string().trim().min(1, "Write a message first").max(2000).optional(),
+  sticker: z.enum(STICKER_KEYS as [StickerKey, ...StickerKey[]]).optional(),
+  confirmed: z.boolean().optional(),
+}).refine((b) => b.body || b.sticker, { message: "Write a message first", path: ["body"] });
 
 export const POST = route<{ id: string }>(async ({ req, user, params }) => {
   await rateLimit(`msg:${user.id}`, 30, 60_000);
   const { match, otherId } = await requireMatch(params.id, user.id);
   if (await isBlockedBetween(user.id, otherId)) throw new ApiError(410, "This match has ended.", "match_ended");
-  const { body, confirmed } = await parseBody(req, Body);
+  const parsed = await parseBody(req, Body);
+  const { confirmed } = parsed;
+  // A sticker is a fixed, friendly line; it follows every rule a text does (no unanswered floods, no new chats while restricted).
+  const body = parsed.sticker ? stickerText(parsed.sticker) : parsed.body!;
+  const kind = parsed.sticker ? "STICKER" : "TEXT";
 
   // Controlled interaction: cap how many messages can go unanswered in a row.
   const limit = await getConfig("chat.maxUnansweredMessages");
   const recent = await db.select({ senderId: schema.messages.senderId }).from(schema.messages)
-    .where(and(eq(schema.messages.matchId, match.id), eq(schema.messages.kind, "TEXT"), isNull(schema.messages.deletedAt)))
+    .where(and(eq(schema.messages.matchId, match.id), inArray(schema.messages.kind, ["TEXT", "STICKER", "VIDEO"]), isNull(schema.messages.deletedAt)))
     .orderBy(desc(schema.messages.createdAt)).limit(limit);
   if (recent.length >= limit && recent.every((r) => r.senderId === user.id))
     throw new ApiError(429, `You've sent ${limit} messages in a row. Give them a chance to reply.`, "awaiting_reply");
@@ -105,7 +115,7 @@ export const POST = route<{ id: string }>(async ({ req, user, params }) => {
     }
   }
 
-  const flags = screenMessage(body);
+  const flags = kind === "STICKER" ? [] as Flag[] : screenMessage(body);
   // Slow-burn romance scams: money talk after weeks of chatting without meeting. Warn the person receiving it.
   {
     const ageDays = (Date.now() - new Date(match.createdAt).getTime()) / 86_400_000;
@@ -123,7 +133,7 @@ export const POST = route<{ id: string }>(async ({ req, user, params }) => {
   // Kindness check: a nudge before sending something that may hurt. Sending anyway is allowed (and still screened).
   if (flags.includes("ABUSE") && !confirmed && (await getConfig("chat.kindnessCheck")))
     throw new ApiError(409, "This might come across as hurtful. Do you want to change it before sending?", "kindness_check");
-  const [msg] = await db.insert(schema.messages).values({ matchId: match.id, senderId: user.id, body: seal(body, match.id), flags: flags.join(",") }).returning();
+  const [msg] = await db.insert(schema.messages).values({ matchId: match.id, senderId: user.id, kind, body: seal(body, match.id), flags: flags.join(",") }).returning();
 
   if (flags.length) await messageFlagCheck(user.id);
   // Someone saying they're under 18 goes to the child-safety queue (critical) on its own report.

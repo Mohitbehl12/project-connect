@@ -12,9 +12,35 @@ export { ApiError };
 
 export const ok = <T>(data: T, status = 200) => NextResponse.json(data, { status });
 
+/**
+ * The header our host's proxy sets to the visitor's real address, and that visitors can't fake.
+ * X-Forwarded-For can't be trusted on its own: on Render a visitor's own value is kept at the front.
+ *  - TRUSTED_IP_HEADER, if set (e.g. "cf-connecting-ip" behind your own Cloudflare);
+ *  - Railway: "x-real-ip" (its edge overwrites it on every request);
+ *  - Render: "true-client-ip" (set by the Cloudflare edge in front of Render).
+ * Anywhere else (local runs, tests) the first X-Forwarded-For entry is used, as before.
+ */
+export function trustedIpHeader(env: Record<string, string | undefined> = process.env): string | null {
+  if (env.TRUSTED_IP_HEADER) return env.TRUSTED_IP_HEADER.trim().toLowerCase();
+  if (env.RAILWAY_ENVIRONMENT_ID || env.RAILWAY_PROJECT_ID) return "x-real-ip";
+  if (env.RENDER === "true") return "true-client-ip";
+  return null;
+}
+
+/** The visitor's IP address, for rate limits, fraud checks and sign-in history. */
+export function ipFrom(h: { get(name: string): string | null }, env: Record<string, string | undefined> = process.env): string {
+  const clean = (v: string | null | undefined) => {
+    const ip = (v ?? "").split(",")[0].trim().slice(0, 64);
+    return /^[0-9a-fA-F:.]+$/.test(ip) ? ip : ""; // only IPv4/IPv6 characters, so nothing odd reaches logs
+  };
+  const trusted = trustedIpHeader(env);
+  // If the trusted header is ever missing, use the LAST X-Forwarded-For entry: the one our host's proxy added.
+  if (trusted) return clean(h.get(trusted)) || clean(h.get("x-forwarded-for")?.split(",").pop()) || "unknown";
+  return clean(h.get("x-forwarded-for")) || clean(h.get("x-real-ip")) || "local";
+}
+
 export async function clientIp(): Promise<string> {
-  const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0].trim() || h.get("x-real-ip") || "local";
+  return ipFrom(await headers());
 }
 
 export async function parseBody<T>(req: Request, schema: ZodType<T>): Promise<T> {

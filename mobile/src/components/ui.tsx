@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { Aurora } from "./Ambient";
 import { useEffect, useState, type ReactNode, type Ref } from "react";
-import { Pressable, ScrollView, TextInput, View, type TextInputProps, type ViewStyle } from "react-native";
+import { Pressable, ScrollView, TextInput, View, type TextInputInstance, type TextInputProps, type ViewStyle } from "react-native";
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withTiming, useReducedMotion } from "react-native-reanimated";
 import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 import Svg, { Path, Circle } from "react-native-svg";
@@ -46,7 +46,7 @@ export function Chip({ label, emoji, selected, onPress, tone = "neutral", locked
   );
 }
 
-export function Field({ label, hint, error, inputRef, ...props }: TextInputProps & { label: string; hint?: string; error?: string; inputRef?: Ref<TextInput> }) {
+export function Field({ label, hint, error, inputRef, ...props }: TextInputProps & { label: string; hint?: string; error?: string; inputRef?: Ref<TextInputInstance> }) {
   const { c } = useTheme();
   const [focus, setFocus] = useState(false);
   return (

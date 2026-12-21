@@ -20,9 +20,9 @@ This policy explains what personal data Twofold collects, why, how it is used an
 
 **Location** — the city you choose, stored as an approximate point (about 1 km precision). We never collect GPS. *Why:* to show nearby people and rounded distances. You can hide your distance or city.
 
-**Photos, selfie and media** — profile photos (location data removed when uploaded), the selfie you take for verification (deleted once a decision is made — we keep only the result), photos and voice messages you send in chat. *Why:* your profile, verification and chat. Photos are checked automatically for nudity and violence.
+**Photos, selfie and media** — profile photos (location data removed when uploaded), the selfie you take for verification (deleted once a decision is made — we keep only the result), photos, voice messages and short videos (up to 30 seconds) you send in chat. *Why:* your profile, verification and chat. Photos are checked automatically for nudity and violence. Videos are not checked automatically, so only members who have verified with a selfie can send them, they never play by themselves, they can be reported, and you can turn off receiving them in your privacy settings.
 
-**Camera and microphone** — used only when you take a photo or selfie, record a voice message or join a call you accepted. The phone asks your permission first. Calls are not recorded.
+**Camera and microphone** — used only when you take a photo or selfie, record a voice message or video, or join a call you accepted. The phone asks your permission first. Calls are not recorded.
 
 **Messages and call information** — the messages you send (encrypted at rest), and for calls: who called whom, when, whether it was answered and how long it lasted. *Why:* to deliver chat and calls, investigate reports, and prevent abuse.
 

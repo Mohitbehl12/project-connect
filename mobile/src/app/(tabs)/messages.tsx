@@ -53,7 +53,7 @@ export default function MessagesTab() {
       <FlatList
         data={rows}
         keyExtractor={(m) => m.id}
-        refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} tintColor={c.brand} />}
+        refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { void q.refetch(); }} tintColor={c.brand} />}
         ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: c.line, marginLeft: 98 }} />}
         renderItem={({ item: m }) => (
           <Pressable accessibilityRole="button"

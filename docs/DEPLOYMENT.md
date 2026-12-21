@@ -111,6 +111,7 @@ When you need more than one server:
 | `SEED_ADMIN_EMAIL` | you | Used on the first start only |
 | `SEED_ADMIN_PASSWORD` | generated | Your first admin password; change it after logging in |
 | `AUTH_SECRET` | generated | Signs sessions |
+| `TRUSTED_IP_HEADER` | not set | Header that carries the visitor's real IP, for rate limits and sign-in history. Not needed on Railway (`x-real-ip` is used) or Render (`true-client-ip`). Set it to `cf-connecting-ip` if you put your own Cloudflare in front. Never rely on `x-forwarded-for`: visitors can fake it. |
 | `FIELD_KEY_SECRET` | generated | Message encryption key; never change |
 | `CRON_SECRET` | generated | Protects the scheduled-jobs endpoint |
 | `PRIVATE_BETA` | blueprint | `true` = search engines are asked not to index the site; remove when you launch |

@@ -10,7 +10,7 @@ import { getConfig } from "@/lib/config";
 import { notify } from "@/lib/notify";
 import { audit } from "@/lib/audit";
 import { orderedPair } from "@/lib/matches";
-import { caseNo, logAutomatedDecision, underageCheck } from "@/lib/safety";
+import { caseNo, interimTakedown, logAutomatedDecision, underageCheck } from "@/lib/safety";
 import { addRiskSignal } from "@/lib/risk";
 import { reviewPromise } from "@/lib/reportSla";
 
@@ -61,6 +61,8 @@ export const POST = route(async ({ req, user }) => {
   if (distinct >= 2) await addRiskSignal(target.id, "REPEATED_REPORTS", 15, `${distinct} people in 30 days`);
   // Possible minor: two different people saying so is enough to hide the profile while a person checks.
   if (b.category === "UNDERAGE") await underageCheck(target.id);
+  // Intimate images or impersonation: hide the reported media and profile now, before review (IT Rules r.3(2)(b)).
+  const interim = await interimTakedown(report);
   await audit(user.id, "report.create", "report", report.id, { caseNo: report.caseNo, category: b.category, blocked: b.alsoBlock });
   if (distinct >= threshold && target.status === "ACTIVE") {
     await db.update(schema.users).set({ status: "SUSPENDED" }).where(eq(schema.users.id, target.id));
@@ -70,8 +72,10 @@ export const POST = route(async ({ req, user }) => {
   }
 
   const when = reviewPromise(report.priority);
-  await notify(user.id, "REPORT", "Your report has been received", `Case ${report.caseNo}. Our safety team will review it (${when})${b.alsoBlock ? ", and you won't see this person again" : ""}.`);
-  return ok({ id: report.id, caseNo: report.caseNo, reviewWithin: when, message: `Your report has been received. Your case number is ${report.caseNo}. A person will review it, ${when}.`, blocked: b.alsoBlock }, 201);
+  const hidden = interim.held || interim.restricted
+    ? ` We've already hidden ${interim.held ? "that message and " : ""}their profile while we review it.` : "";
+  await notify(user.id, "REPORT", "Your report has been received", `Case ${report.caseNo}. Our safety team will review it (${when})${b.alsoBlock ? ", and you won't see this person again" : ""}.${hidden}`);
+  return ok({ id: report.id, caseNo: report.caseNo, reviewWithin: when, interim, message: `Your report has been received. Your case number is ${report.caseNo}. A person will review it, ${when}.${hidden}`, blocked: b.alsoBlock }, 201);
 });
 
 /** My submitted reports and their status (no details about actions taken against the other person). */

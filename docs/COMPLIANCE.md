@@ -1,6 +1,6 @@
 # Privacy, safety and legal readiness
 
-_Last updated: 4 November 2026_
+_Last updated: 21 December 2026_
 
 This maps each section of the "Legal, privacy & safety-first requirements" brief to what Twofold does, where it is in the code, and what is still needed. **Nothing here means Twofold is "legally compliant" or "secure".** A qualified lawyer must review the legal documents, consent wording and country rules, and an independent firm must test security, before real members join. The app never makes those claims. Admin → Launch readiness tracks the sign-offs.
 
@@ -19,7 +19,7 @@ Status key: **Built** = working and covered by tests · **Partly** = works, with
 | 9 | Messaging safety | Built | Screening for scams, threats/sextortion, requests for codes/PINs/bank/ID details, off-platform pushes, contact details and abuse. Shortener, raw-IP, punycode and app-file links are refused. Mass messaging is slowed. A message limit stops one person sending many in a row without a reply. Kindness check. Report, block, mute, delete my messages in a chat, unmatch. Serious flags open a report for human review. |
 | 10 | Anti-fraud | Built | Risk signals: shared device, sign-up burst, mass messaging, repeated reports, call-request spam, new-device logins after failures, many devices in a week, payments, referrals. Signals add up to a score, not a verdict. HIGH and not verified → **restricted** (no new contact, hidden) until verified or reviewed. Nothing is banned automatically. Appeals. |
 | 11 | Fake profiles / impersonation | Built | Impersonation report category. A new photo that matches a photo on another account (difference hash, not a face template) opens a fake-profile report for a person and adds a risk signal; the upload is never refused for it. Selfie check (pose + face match + staff decision), with the app explaining what "verified" does and doesn't mean. Password reset and sign-out of all devices. |
-| 12 | Reporting | Built | 14 categories, including intimate-image abuse (with cybercrime.gov.in / 1930 and StopNCII guidance). Case number (KN-R-YYYY-XXXXXX). Review targets by priority (critical 12 h, high 24 h, medium 3 days, low 7 days): staff see "Due in / Overdue", reporters see "usually within …". Priority queue. |
+| 12 | Reporting | Built | 14 categories, including intimate-image abuse (with cybercrime.gov.in / 1930 and StopNCII guidance). Case number (KN-R-YYYY-XXXXXX). Review targets by priority (critical 2 h, high 24 h, medium 3 days, low 7 days). Intimate-image and impersonation reports hide the reported media and profile at once (interim takedown): staff see "Due in / Overdue", reporters see "usually within …". Priority queue. |
 | 13 | Safety escalation | Partly | Critical categories go first. Legal holds preserve evidence. The Safety Policy explains lawful disclosure without promising confidentiality. **Needs you:** a named person and process for law-enforcement requests and emergencies (see below). |
 | 14 | Blocking | Built | Blocks both ways for discovery, likes, messages, calls and call requests. The blocked person is not told. Accounts created on the same app install as someone you blocked are hidden from you too. |
 | 15 | Account deletion | Built | Immediate. Before deleting, the app shows what is kept and for how long (live retention table). If the account was reported or is on legal hold, it is anonymised instead of hard-deleted, so evidence survives until its period ends. |
@@ -73,3 +73,27 @@ Drafts of the operating policies (age verification, anti-harassment, anti-fraud,
 - **Slow-burn romance-scam warning:** money talk after a week and 30+ messages without a planned date.
 - **New staff roles:** Compliance (legal, complaints, holds, audit) and Technical (engineering, security events), each least-privilege; legal holds have their own permission.
 - **Weekly Dependabot pull requests;** labelled screening test set with precision/recall per rule.
+
+## Round 3 (21 December 2026): security and legal check
+
+**India's IT Rules, as amended in 2026 (in force 20 February 2026).** The app used the old deadlines. It now uses the new ones:
+
+| Rule | Old | New | What Twofold does |
+|---|---|---|---|
+| r.3(2)(b): intimate images, nudity, morphed images, impersonation | 24 hours | 2 hours | A report hides the reported media and profile at once. A person reviews it with a 2-hour target. Dismissing the report undoes the hiding. Complaints in this category are due in 2 hours. |
+| r.3(2)(a): other complaints about unlawful content | 72 hours | 36 hours | Content and safety complaints are due in 36 hours. Harassment reports have a 24-hour target. |
+| r.3(2)(a): resolving complaints | 15 days | 7 days | Other complaints are due in 7 days, and the Privacy Policy shows 7 days. |
+| r.3(1)(d): court or government takedown order | 36 hours | 3 hours | **Needs you:** someone reachable at all hours, and a monitored inbox for orders. |
+| r.3(1)(c): remind members of the rules and the consequences | Yearly | Every 3 months | The scheduled job sends an in-app reminder every 90 days. Each reminder is recorded in the audit log. |
+
+The deadlines are in Country rules (Admin → Privacy & compliance), so a lawyer can change them without code.
+
+**Security fixes:**
+- **Faked IP addresses.** The visitor's IP was read from the first `X-Forwarded-For` entry, which visitors can set themselves. That let an attacker get around per-IP limits on sign-up, sign-in, codes, complaints and appeals, and put false IPs in the logs. The server now uses the header the host itself sets: `X-Real-IP` on Railway, Cloudflare's `True-Client-IP` on Render, or `TRUSTED_IP_HEADER` if set (for example `cf-connecting-ip` behind your own Cloudflare).
+- **Dependencies.** Next.js 15.5.31, ws 8.23.4 and semver 7.8.6 fix new advisories (one high). In the app, `npm audit fix` cleared 11 of 21 advisories, including the critical one in a build tool. The other 10 need the next Expo SDK; they are in build tools or have little effect inside the app.
+- **Test payments next to live keys.** If real Razorpay keys (`rzp_live_…`) are set, test payments are refused even when `ENABLE_MOCK_PAYMENTS` was left on.
+- **Closed accounts.** Signing in to a closed account now gives the same answer as a wrong password, so it doesn't reveal that the account existed.
+
+**Known and accepted:**
+- Sign-up still says when an email is already registered, as most dating apps do. With the IP fix, checking emails in bulk is limited to 10 an hour per real address.
+- Anyone can lock an account for a while with 5 wrong passwords. This is the usual trade-off against password guessing.

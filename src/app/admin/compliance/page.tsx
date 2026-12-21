@@ -4,7 +4,7 @@ import { AdminShell, AdminTitle, useStaff } from "@/components/AdminShell";
 import { Alert, Spinner } from "@/components/ui";
 import { api, timeAgo, useApi } from "@/lib/client";
 
-type Rules = { launchEnabled: boolean; minAge: number; ageAssurance: string; privacyLaw: string; grievanceReplyDays: number; urgentTakedownHours: number; coolingOffDays: number; pricesIncludeTax: boolean; dataTransferNote: string; legalReviewed: boolean; reviewer: string; reviewedAt: string | null };
+type Rules = { launchEnabled: boolean; minAge: number; ageAssurance: string; privacyLaw: string; grievanceReplyDays: number; urgentTakedownHours: number; contentComplaintHours?: number; coolingOffDays: number; pricesIncludeTax: boolean; dataTransferNote: string; legalReviewed: boolean; reviewer: string; reviewedAt: string | null };
 type Data = {
   countries: Record<string, Rules>;
   vendors: { id: string; name: string; purpose: string; data: string; where: string; active: boolean; dpa: string; notes: string }[];

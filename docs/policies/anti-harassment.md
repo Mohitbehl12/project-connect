@@ -49,4 +49,4 @@ Members are pointed to the police and cybercrime.gov.in / 1930. We never decide 
 | High | Harassment, impersonation | Suspension or ban |
 | Medium | Unwanted contact, inappropriate content | Warning, content removed, then suspension if repeated |
 
-Intimate images are removed from Twofold within 24 hours of a complaint (IT Rules 2021 r.3(2)(b)); our internal target is 12 hours.
+A report of intimate images or impersonation hides the reported media and profile straight away, and a person reviews it with a 2-hour target, as India's IT Rules (r.3(2)(b), amended 2026) require action within 2 hours of a complaint.

@@ -9,8 +9,9 @@ import { ReportDialog } from "@/components/ReportDialog";
 import { Alert, Avatar, Field, Modal, Segmented, Spinner, Verified } from "@/components/ui";
 import { api, useApi } from "@/lib/client";
 import { DATE_KINDS } from "@/lib/constants";
+import { STICKERS, STICKER_KEYS, type StickerKey } from "@/lib/stickers";
 
-type Msg = { id: string; mine: boolean; kind: string; body: string | null; deleted: boolean; createdAt: string; read?: boolean; warning: string | null };
+type Msg = { id: string; mine: boolean; kind: string; body: string | null; deleted: boolean; createdAt: string; read?: boolean; warning: string | null; media?: { url: string; ms?: number } | null };
 type DatePlan = { id: string; kind: string; place: string; startsAt: string; status: string; note: string | null; mine: boolean };
 type Detail = { match: { id: string; score: number }; other: Card & { online: boolean }; starters: { tip: string; text: string }[]; dates: DatePlan[] };
 
@@ -24,6 +25,9 @@ function Chat() {
   const [text, setText] = useState("");
   useEffect(() => { const d = new URLSearchParams(window.location.search).get("draft"); if (d) setText(d.slice(0, 1000)); }, []);
   const [sendErr, setSendErr] = useState("");
+  const [stickersOpen, setStickersOpen] = useState(false);
+  const [searchQ, setSearchQ] = useState("");
+  const [searchRes, setSearchRes] = useState<{ id: string; mine: boolean; text: string; createdAt: string }[] | null>(null);
   const [panel, setPanel] = useState<null | "profile" | "date" | "menu" | "report">(null);
   const bottom = useRef<HTMLDivElement>(null);
   const lastCount = useRef(0);
@@ -60,6 +64,11 @@ function Chat() {
       setText("");
       loadMessages();
     } catch (e: any) { setSendErr(e.message); }
+  }
+
+  async function sendSticker(k: StickerKey) {
+    setSendErr(""); setStickersOpen(false);
+    try { await api(`/api/matches/${id}/messages`, { body: { sticker: k } }); loadMessages(); } catch (e: any) { setSendErr(e.message); }
   }
 
   async function del(mid: string) {
@@ -127,12 +136,18 @@ function Chat() {
             <li key={m.id} className="py-2 text-center text-xs text-ink-faint">{m.body}</li>
           ) : (
             <li key={m.id} className={`flex flex-col ${m.mine ? "items-end" : "items-start"}`}>
+              {m.kind === "STICKER" && !m.deleted && m.body ? (
+                <div className="text-center" aria-label={`Sticker: ${m.body}`}><div className="text-6xl leading-tight">{m.body.split(" ")[0]}</div><div className="text-xs text-ink-faint">{m.body.split(" ").slice(1).join(" ")}</div></div>
+              ) : m.kind === "VIDEO" && !m.deleted && m.media ? (
+                <VideoMessage url={m.media.url} />
+              ) : (
               <div className={`group relative max-w-[80%] rounded-2xl px-4 py-2.5 text-[15px] ${m.mine ? "rounded-br-md bg-ink text-paper" : "rounded-bl-md bg-paper-raised border border-mist"} ${m.deleted ? "italic opacity-60" : ""}`}>
                 {m.deleted ? "Message deleted" : m.body}
                 {m.mine && !m.deleted && (
                   <button onClick={() => del(m.id)} className="absolute -left-14 top-1/2 hidden -translate-y-1/2 text-xs text-ink-faint hover:text-rose group-hover:block focus:block">Delete</button>
                 )}
               </div>
+              )}
               {m.warning && (
                 <div className="mt-1 max-w-[80%] rounded-xl bg-marigold-wash px-3 py-2 text-xs text-ink">
                   ⚠ {m.warning} <button className="font-semibold underline" onClick={() => setPanel("report")}>Report</button>
@@ -158,8 +173,18 @@ function Chat() {
             <textarea id="msg" rows={1} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
               placeholder={`Message ${o.firstName}`} className="input max-h-32 min-h-11 flex-1 resize-none" />
+            <button type="button" className="btn-ghost px-3" aria-label="Stickers" aria-expanded={stickersOpen} onClick={() => setStickersOpen((v) => !v)}>😊</button>
             <button className="btn-primary px-5" disabled={!text.trim()}>Send</button>
           </div>
+          {stickersOpen && (
+            <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-8" role="group" aria-label="Stickers">
+              {STICKER_KEYS.map((k) => (
+                <button key={k} type="button" className="rounded-xl bg-paper p-2 text-center hover:bg-paper-sunk" aria-label={`Send sticker: ${STICKERS[k].line}`} onClick={() => sendSticker(k)}>
+                  <span className="block text-3xl">{STICKERS[k].emoji}</span><span className="block truncate text-[11px] text-ink-faint">{STICKERS[k].line}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </form>
       )}
 
@@ -169,6 +194,13 @@ function Chat() {
 
       <Modal open={panel === "menu"} onClose={() => setPanel(null)} title="Safety and options">
         <div className="space-y-2">
+          <form className="flex gap-2" role="search" onSubmit={async (e) => { e.preventDefault(); if (searchQ.trim().length < 2) return; try { setSearchRes((await api<{ results: { id: string; mine: boolean; text: string; createdAt: string }[] }>(`/api/matches/${id}/search?q=${encodeURIComponent(searchQ.trim())}`)).results); } catch { setSearchRes([]); } }}>
+            <input className="input flex-1" placeholder="Search this chat" aria-label="Search this chat" value={searchQ} onChange={(e) => setSearchQ(e.target.value)} />
+            <button className="btn-outline px-4">Search</button>
+          </form>
+          {searchRes && (searchRes.length ? (
+            <ul className="max-h-64 space-y-2 overflow-y-auto">{searchRes.map((r) => <li key={r.id} className="rounded-xl bg-paper p-3 text-sm"><span className="block text-xs text-ink-faint">{r.mine ? "You" : o.firstName} · {new Date(r.createdAt).toLocaleDateString()}</span>{r.text}</li>)}</ul>
+          ) : <p className="text-sm text-ink-soft">No messages found.</p>)}
           <button className="btn-outline w-full justify-start" onClick={() => setPanel("report")}>Report {o.firstName}</button>
           <button className="btn-outline w-full justify-start" onClick={block}>Block {o.firstName}</button>
           <button className="btn-outline w-full justify-start" onClick={unmatch}>Unmatch</button>
@@ -215,7 +247,7 @@ function DatePlanner({ open, onClose, matchId, name, onDone }: { open: boolean; 
     e.preventDefault();
     setErr("");
     try {
-      await api(`/api/matches/${matchId}/dates`, { body: { kind, place, startsAt: new Date(when).toISOString(), note: note || undefined } });
+      await api(`/api/matches/${matchId}/dates`, { body: { kind, place: kind === "VIDEO" ? undefined : place, startsAt: new Date(when).toISOString(), note: note || undefined } });
       onDone();
     } catch (e: any) { setErr(e.message); }
   }
@@ -224,7 +256,9 @@ function DatePlanner({ open, onClose, matchId, name, onDone }: { open: boolean; 
       <form onSubmit={submit} className="space-y-5">
         <Alert tone="info">For a first meeting, choose a busy public place and arrange your own way there and back.</Alert>
         <div><p className="label">What</p><Segmented options={DATE_KINDS} value={kind} onChange={setKind} /></div>
-        <Field label="Where" hint="A venue name and area, e.g. “Blue Tokai, Champa Gali”.">{(id) => <input id={id} className="input" required maxLength={120} value={place} onChange={(e) => setPlace(e.target.value)} />}</Field>
+        {kind === "VIDEO"
+          ? <p className="text-sm text-ink-soft">A video date happens in a Twofold video call (in the app). You'll both get a reminder before it starts.</p>
+          : <Field label="Where" hint="A venue name and area, e.g. “Blue Tokai, Champa Gali”. Need ideas? Ask Cupid.">{(id) => <input id={id} className="input" required maxLength={120} value={place} onChange={(e) => setPlace(e.target.value)} />}</Field>}
         <Field label="When">{(id) => <input id={id} type="datetime-local" className="input" required value={when} onChange={(e) => setWhen(e.target.value)} />}</Field>
         <Field label="Note (optional)">{(id) => <input id={id} className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
         {err && <Alert tone="error">{err}</Alert>}
@@ -232,6 +266,14 @@ function DatePlanner({ open, onClose, matchId, name, onDone }: { open: boolean; 
       </form>
     </Modal>
   );
+}
+
+/** A video message: never plays by itself; a click loads it with controls. */
+function VideoMessage({ url }: { url: string }) {
+  const [on, setOn] = useState(false);
+  return on
+    ? <video src={url} controls autoPlay playsInline className="max-h-80 w-64 rounded-2xl bg-black" />
+    : <button className="flex h-36 w-52 flex-col items-center justify-center gap-1 rounded-2xl bg-ink text-paper" onClick={() => setOn(true)}><span className="text-2xl" aria-hidden>🎬</span><span className="text-sm font-semibold">Tap to play video</span></button>;
 }
 
 export default function Page() {

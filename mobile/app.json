@@ -50,7 +50,14 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "asyncRoutes": {
+            "web": false
+          }
+        }
+      ],
       "expo-font",
       "expo-secure-store",
       "expo-image",
@@ -89,6 +96,14 @@
         {
           "cameraPermission": "Take a profile photo or a verification selfie, and show your video in calls with your matches.",
           "microphonePermission": "Let your matches hear you in voice and video calls."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false
+          }
         }
       ]
     ],
