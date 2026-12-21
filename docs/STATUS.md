@@ -53,7 +53,7 @@ Built to the payments/security brief. Full details: `docs/PAYMENTS.md`.
 
 ## Mobile app (October 2026)
 
-The iOS/Android app lives in `mobile/` (Expo SDK 57). Phases 0–3 of the mobile plan are built: backend for mobile, app shell and design system, onboarding and profile, discovery, match and chat. See `mobile/README.md` to run it on a phone with Expo Go.
+The iOS/Android app lives in `mobile/` (Expo SDK 58, React Native 0.88). Phases 0–3 of the mobile plan are built: backend for mobile, app shell and design system, onboarding and profile, discovery, match and chat. See `mobile/README.md` to run it on a phone with Expo Go.
 
 | Check | Result |
 |---|---|

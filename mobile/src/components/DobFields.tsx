@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { View, type TextInput } from "react-native";
+import { View, type TextInputInstance } from "react-native";
 import { Field } from "@/components/ui";
 import { parseWholeDate, typePart, type DobPart } from "@shared/dobInput";
 
@@ -10,7 +10,7 @@ type Dob = { day: string; month: string; year: string };
  * "11" → Year), goes back on Backspace in an empty box, and a whole pasted or autofilled date fills all three.
  */
 export function DobFields({ value, onChange }: { value: Dob; onChange: (v: Dob) => void }) {
-  const refs = { day: useRef<TextInput>(null), month: useRef<TextInput>(null), year: useRef<TextInput>(null) };
+  const refs = { day: useRef<TextInputInstance>(null), month: useRef<TextInputInstance>(null), year: useRef<TextInputInstance>(null) };
   const next: Record<DobPart, DobPart | null> = { day: "month", month: "year", year: null };
   const prev: Record<DobPart, DobPart | null> = { day: null, month: "day", year: "month" };
 

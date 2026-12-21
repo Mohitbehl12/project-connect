@@ -381,7 +381,7 @@ export default function Chat() {
         data={items}
         keyExtractor={(m) => m.id}
         contentContainerStyle={{ padding: 14, gap: 4, flexGrow: 1 }}
-        ListHeaderComponent={otherTyping ? <TypingBubble name={o?.firstName ?? "They"} style={fx.prefs.typing} /> : null}
+        ListHeaderComponent={otherTyping ? <TypingBubble name={o?.firstName ?? "They"} style={fx.prefs.typing} /> : undefined}
         ListFooterComponent={detail.data && !hasText ? (
           <Animated.View entering={FadeIn} style={{ alignItems: "center", gap: 6, paddingVertical: 24 }}>
             <PhotoView photo={o?.photos[0]} rounded={44} style={{ width: 88, height: 88 }} />
@@ -391,7 +391,7 @@ export default function Chat() {
               <T v="callout" strong style={{ color: "#FFFFFF" }}>Want Cupid's help to start? 😉</T>
             </Pressable>}
           </Animated.View>
-        ) : null}
+        ) : undefined}
         renderItem={({ item: m, index }) => {
           if (m.kind === "SYSTEM") return <T v="caption" tone="faint" center style={{ paddingVertical: 8, ...(onBg ? { color: onBg } : {}) }}>{m.body}</T>;
           const fresh = new Date(m.createdAt).getTime() > opened.current - 15_000;

@@ -35,7 +35,13 @@ function Glint({ on, color }: { on: boolean; color: string }) {
  * Floating glass tab bar. A soft brand-coloured lozenge springs to the selected tab;
  * a small marigold arc sits above the selected icon — the brand mark in miniature.
  */
-export function TabBar({ state, navigation, tabs = TABS, accent }: { state: any; navigation: any; tabs?: Record<string, { label: string; icon: IconName; lux?: string }>; accent?: string }) {
+/** Expo Router 58 gives a custom tab bar an event emitter and navigateToTab (route key), not a navigation object. */
+export function TabBar({ state, emitter, navigateToTab, tabs = TABS, accent }: {
+  state: { index: number; routes: { key: string; name: string }[] };
+  emitter: { emit: (e: { type: "tabPress"; target: string; canPreventDefault: true }) => unknown };
+  navigateToTab: (routeKey: string) => void;
+  tabs?: Record<string, { label: string; icon: IconName; lux?: string }>; accent?: string;
+}) {
   const { c: base, dark, g } = useTheme();
   const c = accent ? { ...base, brand: accent } : base;
   const TABS_ = tabs;
@@ -66,10 +72,10 @@ export function TabBar({ state, navigation, tabs = TABS, accent }: { state: any;
             const focused = state.index === i;
             const badge = route.name === "messages" ? unread : route.name === "matches" ? fresh + (likes.data?.total ?? 0) : 0;
             return (
-              <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={badge ? `${tab.label}, ${badge} new` : tab.label}
+              <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} aria-selected={focused} accessibilityLabel={badge ? `${tab.label}, ${badge} new` : tab.label}
                 onPress={() => {
-                  const e = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-                  if (!focused && !e.defaultPrevented) { haptic.tick(); navigation.navigate(route.name); }
+                  const e = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true }) as { defaultPrevented?: boolean } | undefined;
+                  if (!focused && !e?.defaultPrevented) { haptic.tick(); navigateToTab(route.key); }
                 }}
                 style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 5 }}>
                 <View>

@@ -76,7 +76,7 @@ export default function MatchesTab() {
           columnWrapperStyle={{ gap: 12 }}
           contentContainerStyle={{ gap: 12, paddingBottom: 24 }}
           keyExtractor={(m) => m.id}
-          refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} tintColor={c.brand} />}
+          refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { void q.refetch(); }} tintColor={c.brand} />}
           ListEmptyComponent={<T tone="muted">You've said hello to all your matches. Nice.</T>}
           renderItem={({ item: m }) => (
             <Pressable accessibilityRole="button" accessibilityLabel={`${m.other.firstName}, ${m.score} percent compatible. Say hello.`}
@@ -104,7 +104,7 @@ export default function MatchesTab() {
                 ))}
               </View>
             </View>
-          ) : null}
+          ) : undefined}
         />
       )}
     </Screen>

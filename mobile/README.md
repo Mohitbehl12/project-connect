@@ -1,10 +1,10 @@
 # Project Connect — iOS & Android app
 
-Expo (React Native, SDK 57) app for iPhone and Android, using the same API as the web app in the folder above.
+Expo (React Native 0.88, SDK 58) app for iPhone and Android, using the same API as the web app in the folder above.
 
 ## Try it on your phone (about 10 minutes)
 
-You need: Node 20+, the **Expo Go** app on your phone (App Store / Play Store), and your phone and computer on the **same Wi-Fi**.
+You need: Node 22.13+ (required by Expo SDK 58), the **Expo Go** app on your phone (App Store / Play Store), and your phone and computer on the **same Wi-Fi**.
 
 1. **Start the backend** (from the project root, one folder up):
    ```bash
@@ -73,3 +73,14 @@ You'll need an Apple Developer Program membership and a Google Play Console acco
 Working against the real API: sign-up and sign-in (with secure token storage and refresh), onboarding, photo upload with crop and quality hints, discovery with gestures and haptics, profile sheet, compatibility breakdown, likes, mutual matching with the match moment, chat (polling every 4 s), date planner, report, block, unmatch, Safety Center, preferences, privacy and notification settings, appearance (System/Light/Dark), Premium (mock checkout), account deletion.
 
 Not yet: realtime chat and typing indicators, photos/voice/GIFs in chat, store billing, selfie liveness capture, profile boost and travel mode, Google/Apple sign-in. See `../docs/STATUS.md`.
+
+## Expo SDK 58 (December 2026)
+
+The app moved from SDK 57 to SDK 58 (React Native 0.88, React 19.3) to clear security advisories in the router and build tools. `npm audit` now reports none.
+- **Gesture Handler 3:** the swipe cards still use the builder API (`Gesture.Pan()`…), which version 3 keeps but marks as deprecated. Move them to the hook API (`usePanGesture`…) in a later change, tested on a phone.
+- **Custom tab bar:** Expo Router 58 passes `emitter` and `navigateToTab(routeKey)` instead of `navigation`. See `src/components/TabBar.tsx`.
+- **Strict React Native types:** refs use instance types (`ScrollViewInstance`, `TextInputInstance`).
+- **Kept as in SDK 57:** web routes in one bundle (`asyncRoutes.web: false`) and no R8 shrinking of Android release builds (`expo-build-properties`, `enableMinifyInReleaseBuilds: false`), because WebRTC calls can break under R8 without extra keep rules. Turn R8 on later with a tested build.
+- **Pinned patched versions** (`overrides` in package.json): minimatch 11 for `@expo/fingerprint`, and css-select 7 / css-what 8 for react-native-svg (only its CSS module, which the app doesn't import).
+- **Expo Go:** the store version of Expo Go supports only one SDK at a time. Use a development build (`eas build --profile development`) for phone testing.
+- **iOS 27:** apps can be resized, so the portrait lock may not apply in every window size.

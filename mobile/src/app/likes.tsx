@@ -57,7 +57,7 @@ export default function LikesScreen() {
                 <Button title="See who" v="primary" icon="sparkle" onPress={() => router.push("/premium")} style={{ flex: 1 }} />
               </View>
             </View>
-          ) : null}
+          ) : undefined}
           renderItem={({ item: cell }) => cell.kind === "card" ? (
             <Pressable accessibilityRole="button" accessibilityLabel={`${cell.card.firstName}, ${cell.card.age}${cell.card.likeKind === "PRIORITY" ? ", sent you a Super Like" : cell.card.likeKind === "SPARK" ? ", sent you a Spark" : ""}`}
               onPress={() => router.push({ pathname: "/profile/[id]", params: { id: cell.card.id } })} style={{ width: w, height: w * 1.35, borderRadius: 22, overflow: "hidden" }}>
