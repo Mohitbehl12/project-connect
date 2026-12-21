@@ -1,4 +1,5 @@
 import "server-only";
+import { liveKeysPresent } from "./payments/live";
 import { z } from "zod";
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
@@ -168,7 +169,7 @@ export async function runAdJobs(now = new Date()) {
 
 // ---- money ---------------------------------------------------------------------------------------------------
 const rzpOn = () => !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
-const testPaymentsAllowed = () => process.env.NODE_ENV !== "production" || process.env.ENABLE_MOCK_PAYMENTS === "true";
+const testPaymentsAllowed = () => !liveKeysPresent() && (process.env.NODE_ENV !== "production" || process.env.ENABLE_MOCK_PAYMENTS === "true");
 
 export async function startTopup(adv: typeof schema.advertisers.$inferSelect, amountMinor: number) {
   const min = await getConfig("ads.minTopupMinor");

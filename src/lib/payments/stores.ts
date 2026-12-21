@@ -1,4 +1,5 @@
 import "server-only";
+import { liveKeysPresent } from "./live";
 // App Store and Google Play subscriptions. The phone buys through the store; the server never trusts the
 // phone's word for it: every purchase is verified here (Apple's signed transaction, or Google's
 // Play Developer API) before Premium is granted, and the stores' server notifications keep it in sync
@@ -48,7 +49,7 @@ export function storeBillingEnabled() {
 }
 
 export function storeTestModeAllowed() {
-  return process.env.NODE_ENV !== "production" || process.env.ENABLE_MOCK_PAYMENTS === "true";
+  return !liveKeysPresent() && (process.env.NODE_ENV !== "production" || process.env.ENABLE_MOCK_PAYMENTS === "true");
 }
 
 // ---------------------------------------------------------------------------------------------------------

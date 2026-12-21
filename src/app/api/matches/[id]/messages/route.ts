@@ -14,7 +14,7 @@ import { addRiskSignal } from "@/lib/risk";
 import { isMuted } from "@/lib/matches";
 import { notify } from "@/lib/notify";
 import { bumpChat, setTyping } from "@/lib/realtime";
-import { mediaFor } from "@/lib/chatMedia";
+import { HELD_TEXT, isHeld, mediaFor } from "@/lib/chatMedia";
 import { count, inArray } from "drizzle-orm";
 import { STICKER_KEYS, stickerText, type StickerKey } from "@/lib/stickers";
 
@@ -53,11 +53,12 @@ export const GET = route<{ id: string }>(async ({ req, user, params }) => {
     messages: rows.map((m, i) => {
       const mine = m.senderId === user.id;
       const flags = (m.flags ? m.flags.split(",") : []) as Flag[];
+      const held = isHeld(m.flags);
       return {
         id: m.id,
         mine,
-        kind: m.kind,
-        body: m.deletedAt ? null : openSafe(m.body, m.matchId),
+        kind: held ? "TEXT" : m.kind,
+        body: m.deletedAt ? null : held ? HELD_TEXT : openSafe(m.body, m.matchId),
         deleted: !!m.deletedAt,
         createdAt: m.createdAt,
         read: mine && showReceipts ? !!m.readAt : undefined,

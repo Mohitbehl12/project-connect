@@ -120,11 +120,16 @@ export async function sendVideo(user: User, matchId: string, input: Buffer, ms: 
 }
 
 /** Media fields for the messages list (signed links valid for an hour). */
-export async function mediaFor(m: { kind: string; mediaKey: string | null; mediaMeta: string | null; deletedAt: Date | null }) {
-  if (!["PHOTO", "VOICE", "VIDEO"].includes(m.kind) || !m.mediaKey || m.deletedAt) return null;
+export async function mediaFor(m: { kind: string; mediaKey: string | null; mediaMeta: string | null; deletedAt: Date | null; flags?: string | null }) {
+  if (!["PHOTO", "VOICE", "VIDEO"].includes(m.kind) || !m.mediaKey || m.deletedAt || isHeld(m.flags)) return null;
   const meta = (m.mediaMeta ? JSON.parse(m.mediaMeta) : {}) as MediaMeta;
   return { url: await storage().url(m.mediaKey, 3600), ...meta };
 }
+
+/** A message withheld from both people while a report about it is reviewed (the file is kept as evidence). */
+export const HELD_FLAG = "HELD";
+export const isHeld = (flags: string | null | undefined) => (flags ?? "").split(",").includes(HELD_FLAG);
+export const HELD_TEXT = "Removed while our team reviews a report.";
 
 /** Deletes a message's file (when its sender deletes the message). */
 export async function dropMedia(messageId: string) {

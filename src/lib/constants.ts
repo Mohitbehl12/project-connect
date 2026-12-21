@@ -117,18 +117,23 @@ export const REPORT_CATEGORIES = {
 export type ReportCategory = keyof typeof REPORT_CATEGORIES;
 
 export const REPORT_PRIORITY: Record<ReportCategory, string> = {
-  UNDERAGE: "CRITICAL", SAFETY: "CRITICAL", THREATS: "CRITICAL", SEXUAL_MISCONDUCT: "CRITICAL", IMAGE_ABUSE: "CRITICAL",
-  HARASSMENT: "HIGH", SCAM: "HIGH", FRAUD: "HIGH", IMPERSONATION: "HIGH",
+  UNDERAGE: "CRITICAL", SAFETY: "CRITICAL", THREATS: "CRITICAL", SEXUAL_MISCONDUCT: "CRITICAL", IMAGE_ABUSE: "CRITICAL", IMPERSONATION: "CRITICAL",
+  HARASSMENT: "HIGH", SCAM: "HIGH", FRAUD: "HIGH",
   UNWANTED_CONTACT: "MEDIUM", FAKE: "MEDIUM", INAPPROPRIATE: "MEDIUM", SPAM: "LOW", OTHER: "LOW",
 };
 
 /**
  * How fast a person looks at a report, by priority (hours from when it was filed). CRITICAL covers threats,
- * possible minors, sexual misconduct and intimate-image abuse: India's IT Rules 2021 r.3(2)(b) require intimate
- * images to be taken down within 24 hours of a complaint, so the internal target is well inside that.
+ * possible minors, sexual misconduct, intimate-image abuse and impersonation: since 20 Feb 2026 India's IT Rules
+ * r.3(2)(b) require action on intimate images, nudity and impersonation within 2 hours of a complaint. Reports in
+ * those two categories also hide the content and the profile at once (see INTERIM_TAKEDOWN), so the deadline is met
+ * even before a person looks. HIGH (harassment, scams) stays inside the 36-hour limit for unlawful content.
  * Targets, not promises: members are told "usually within", never a guarantee.
  */
-export const REPORT_REVIEW_HOURS: Record<string, number> = { CRITICAL: 12, HIGH: 24, MEDIUM: 72, LOW: 168 };
+export const REPORT_REVIEW_HOURS: Record<string, number> = { CRITICAL: 2, HIGH: 24, MEDIUM: 72, LOW: 168 };
+
+/** Report categories where the content and profile are hidden straight away, pending review (IT Rules r.3(2)(b)). */
+export const INTERIM_TAKEDOWN: ReadonlySet<string> = new Set(["IMAGE_ABUSE", "IMPERSONATION"]);
 
 /** Extra guidance shown when someone picks a report category. */
 export const REPORT_HELP: Partial<Record<ReportCategory, string>> = {

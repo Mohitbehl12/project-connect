@@ -8,6 +8,7 @@ import { ApiError, ok, parseBody, route } from "@/lib/http";
 import { audit } from "@/lib/audit";
 import { can } from "@/lib/rbac";
 import { notify } from "@/lib/notify";
+import { releaseInterim } from "@/lib/safety";
 
 /** Report detail with evidence: the reported conversation (only for staff with messages.view_reported). */
 export const GET = route<{ id: string }>(async ({ user, params }) => {
@@ -47,6 +48,8 @@ export const POST = route<{ id: string }>(async ({ req, user, params }) => {
   await db.update(schema.reports).set({ status: b.status, resolution: b.resolution, resolvedById: user.id, resolvedAt: new Date() })
     .where(eq(schema.reports.id, r.id));
   await audit(user.id, `report.${b.status.toLowerCase()}`, "report", r.id, { resolution: b.resolution });
+  // A dismissed report no longer justifies hiding the content or profile it caused to be hidden.
+  const released = b.status === "DISMISSED" ? await releaseInterim(r, user.id) : null;
   if (r.reporterId) await notify(r.reporterId, "REPORT", "Your report was reviewed", "Thanks for helping keep Twofold safe.");
-  return ok({ closed: true });
+  return ok({ closed: true, released });
 }, { permission: "reports.resolve" });

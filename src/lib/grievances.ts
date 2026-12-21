@@ -4,6 +4,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { audit } from "./audit";
 import { getConfig } from "./config";
+import { countryRules } from "./compliance";
 import { open, seal } from "./crypto";
 import { emailConfigured, sendEmail, simpleEmail } from "./email";
 import { ApiError } from "./http";
@@ -20,13 +21,23 @@ export const GRIEVANCE_CATEGORIES = {
 } as const;
 export type GrievanceCategory = keyof typeof GRIEVANCE_CATEGORIES;
 
+/**
+ * How long we have to resolve a complaint, from India's IT Rules (as amended 2026, set in Country rules):
+ * intimate images or impersonation 2 hours; other complaints about unlawful content 36 hours; the rest 7 days.
+ */
+export async function grievanceDueMs(category: string) {
+  const r = await countryRules("IN");
+  if (category === "INTIMATE_OR_IMPERSONATION") return r.urgentTakedownHours * HOUR;
+  if (category === "CONTENT" || category === "SAFETY") return (r.contentComplaintHours ?? 72) * HOUR;
+  return r.grievanceReplyDays * DAY;
+}
+
 const refNo = (d: Date) => `GR-${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(randomInt(0, 1_000_000)).padStart(6, "0")}`;
 
 /** Files a complaint and acknowledges it at once (with the reference number), as the IT Rules require within 24 hours. */
 export async function fileGrievance(input: { name: string; email: string; category: GrievanceCategory; details: string; userId?: string | null }) {
   const now = new Date();
-  // Intimate images and impersonation must be acted on within 24 hours; everything else within 15 days.
-  const resolveDueAt = new Date(now.getTime() + (input.category === "INTIMATE_OR_IMPERSONATION" ? DAY : 15 * DAY));
+  const resolveDueAt = new Date(now.getTime() + (await grievanceDueMs(input.category)));
   const ref = refNo(now);
   const [g] = await db.insert(schema.grievances).values({
     refNo: ref, userId: input.userId ?? null, name: input.name.trim(), email: seal(input.email.trim().toLowerCase(), ref), category: input.category,
@@ -35,7 +46,7 @@ export async function fileGrievance(input: { name: string; email: string; catego
   await audit(input.userId ?? null, "grievance.filed", "grievance", g.id, { ref, category: input.category });
   const c = await getConfig("legal.contacts");
   const officer = c.grievanceOfficer.name || "our Grievance Officer";
-  const due = resolveDueAt.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
+  const due = resolveDueAt.toLocaleString("en-IN", { day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
   if (emailConfigured()) {
     const m = simpleEmail(`We've received your complaint ${ref}`, [
       `Hello ${input.name.trim()},`,

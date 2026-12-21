@@ -13,19 +13,22 @@ Targets are set in `REPORT_REVIEW_HOURS` (`src/lib/constants.ts`):
 
 | Priority | Categories | Review within |
 |---|---|---|
-| Critical | Possible minor, threats, sexual misconduct, intimate-image abuse, "I feel unsafe" | 12 hours |
-| High | Harassment, scam, fraud, impersonation | 24 hours |
+| Critical | Possible minor, threats, sexual misconduct, intimate-image abuse, impersonation, "I feel unsafe" | 2 hours |
+| High | Harassment, scam, fraud | 24 hours |
 | Medium | Unwanted contact, fake profile, inappropriate content | 3 days |
 | Low | Spam, other | 7 days |
 
 - **Staff view:** Admin → Reports shows "Due in / Overdue" on every open report.
-- **Member view:** the reporter is told "usually within …" (a target, not a guarantee).
+- **Member view:** the reporter is told "as a priority" (critical) or "usually within …" (a target, not a guarantee).
+- **Interim takedown (automatic):** a report of intimate-image abuse or impersonation immediately withholds the reported photo, voice or video message from both people (the file is kept as evidence) and restricts the reported profile (hidden from Discover, no new contact). If staff dismiss the report, both are undone automatically unless another open report of the same kind still applies. The IT Rules (r.2(1B), 2026) say removal done in compliance with them does not cost the platform its safe harbour.
 - **Quality view:** Admin → Privacy & compliance → Moderation quality shows on-time rates and median hours.
 
-Legal backstops in India (IT Rules 2021):
-- Acknowledge grievances within 24 hours and resolve them within 15 days (r.3(2)(a)).
-- Remove intimate images or impersonation within 24 hours of a complaint (r.3(2)(b)).
-- Act on unlawful-content removal requests within 72 hours (r.3(2)(a), as amended 2022).
+Legal backstops in India (IT Rules 2021, as amended by the IT Amendment Rules 2026, in force 20 February 2026):
+- Acknowledge grievances at once (we do it automatically) and resolve them within **7 days** (was 15) (r.3(2)(a)).
+- Act on complaints about intimate images, nudity, morphed images or impersonation within **2 hours** (was 24) (r.3(2)(b)). The interim takedown above does this automatically.
+- Act on other complaints about unlawful content within **36 hours** (was 72) (r.3(2)(a)).
+- Remove content within **3 hours** of a court order or a reasoned notice from an authorised government officer (was 36) (r.3(1)(d)). **Needs owner:** someone reachable at all hours who can suspend the account or remove the content in Admin, and a monitored inbox for orders.
+- Remind members of the rules, Privacy Policy and Terms, and the consequences of breaking them, at least **every 3 months** (was yearly) (r.3(1)(c)). Done automatically by the scheduled job (`src/lib/rulesReminder.ts`); each reminder is in the audit log.
 
 ## Who reviews
 

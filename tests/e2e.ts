@@ -710,9 +710,11 @@ async function main() {
   const gAnon = new Client("Complainant1");
   const g1 = await gAnon.post("/api/grievances", { name: "Riya", email: `riya-${run}@test.local`, category: "CONTENT", details: "Someone keeps sending me rude messages after I unmatched." });
   check("anyone can file a complaint and gets a reference number", g1.status === 201 && /^GR-\d{6}-\d{6}$/.test(g1.data.refNo), g1.data);
-  check("normal complaints are due within 15 days", Math.round((Date.parse(g1.data.resolveDueAt) - Date.now()) / 86_400_000) === 15, g1.data);
+  check("complaints about what someone sent are due within 36 hours (IT Rules 2026)", Math.round((Date.parse(g1.data.resolveDueAt) - Date.now()) / 3_600_000) === 36, g1.data);
+  const g0 = await gAnon.post("/api/grievances", { name: "Riya", email: `riya-${run}@test.local`, category: "PAYMENT", details: "I was charged twice for the same month of Premium." });
+  check("other complaints are due within 7 days (was 15)", Math.round((Date.parse(g0.data.resolveDueAt) - Date.now()) / 86_400_000) === 7, g0.data);
   const g2 = await gAnon.post("/api/grievances", { name: "Riya", email: `riya-${run}@test.local`, category: "INTIMATE_OR_IMPERSONATION", details: "A profile is using my photos and pretending to be me." });
-  check("intimate-image and impersonation complaints are due within 24 hours", Math.round((Date.parse(g2.data.resolveDueAt) - Date.now()) / 3_600_000) === 24, g2.data);
+  check("intimate-image and impersonation complaints are due within 2 hours (was 24)", Math.round((Date.parse(g2.data.resolveDueAt) - Date.now()) / 3_600_000) === 2, g2.data);
   check("a complaint without details is refused", (await gAnon.post("/api/grievances", { name: "Riya", email: `riya-${run}@test.local`, category: "OTHER", details: "help" })).status === 422);
   check("finance staff can't see complaints", (await finance.get("/api/admin/grievances")).status === 403);
   const gl = await admin.get("/api/admin/grievances");
@@ -1127,6 +1129,29 @@ async function main() {
     check("both people get it, pointing to the chat", !!note2 && /video call/.test(note2.body ?? ""), note2);
     const j2 = await cron();
     check("…only once", (j2.dateReminders?.hour ?? 0) === 0, j2.dateReminders);
+
+    // ── IT Rules 2026: intimate-image reports hide the media and profile at once; dismissing undoes it
+    await dbc.execute({ sql: "update users set restricted_at = null where id = ?", args: [p1] });
+    const nudePhoto = await P1.upload(`/api/matches/${mm}/media`, { kind: "photo", file: pic });
+    const ncii = await P2.post("/api/reports", { reportedId: p1, category: "IMAGE_ABUSE", messageId: nudePhoto.data?.id, details: "Sent an intimate photo of someone without consent (e2e)", alsoBlock: false });
+    check("an intimate-image report withholds the photo and hides the profile straight away", ncii.status === 201 && ncii.data?.interim?.held === true && ncii.data?.interim?.restricted === true, ncii.data);
+    const heldFor = async (c: Client) => ((await c.get(`/api/matches/${mm}/messages`)).data?.messages ?? []).find((m: any) => m.id === nudePhoto.data?.id);
+    const h2 = await heldFor(P2), h1 = await heldFor(P1);
+    check("…neither person can open it any more (no link), and both see why", !h2?.media && !h1?.media && /reviews a report/.test(h2?.body ?? "") && /reviews a report/.test(h1?.body ?? ""), { h1, h2 });
+    check("…the file itself is kept as evidence", !!(await dbc.execute({ sql: "select media_key from messages where id = ?", args: [nudePhoto.data?.id ?? ""] })).rows[0]?.media_key);
+    check("…and the sender can't start new contact", (await P1.get("/api/me")).data?.user?.restricted === true);
+    const dis = await admin.post(`/api/admin/reports/${ncii.data?.id}`, { status: "DISMISSED", resolution: "Not an intimate image (e2e)." });
+    check("staff dismissing the report restores the photo and the profile", dis.status === 200 && dis.data?.released?.released === true && dis.data?.released?.unrestricted === true, dis.data);
+    check("…the photo is back for both", !!(await heldFor(P2))?.media && (await P1.get("/api/me")).data?.user?.restricted === false);
+
+    // ── IT Rules r.3(1)(c), as amended 2026: a reminder of the rules at least every 3 months
+    await dbc.execute({ sql: "update users set created_at = ? where id = ?", args: [Date.now() - 3650 * 86_400_000, p2] });
+    const rj = await (await fetch(`${BASE}/api/cron/billing`, { method: "POST", headers: { "x-cron-secret": envVal("CRON_SECRET") } })).json();
+    const rn = ((await P2.get("/api/notifications")).data?.notifications ?? []).filter((n: any) => n.title === "A reminder of Twofold's rules");
+    check("members are reminded of the rules every 3 months, with the consequences", (rj.rulesReminders?.sent ?? 0) >= 1 && rn.length === 1 && /suspend or close/.test(rn[0].body) && /responsible under the law/.test(rn[0].body), { r: rj.rulesReminders, rn });
+    await (await fetch(`${BASE}/api/cron/billing`, { method: "POST", headers: { "x-cron-secret": envVal("CRON_SECRET") } })).json();
+    check("…once per 3 months, not on every run", ((await P2.get("/api/notifications")).data?.notifications ?? []).filter((n: any) => n.title === "A reminder of Twofold's rules").length === 1);
+    check("…and each reminder is recorded in the audit log", Number((await dbc.execute({ sql: "select count(*) as n from audit_logs where action = 'legal.rules_reminder' and entity_id = ?", args: [p2] })).rows[0]?.n) === 1);
 
     await P1.del(`/api/messages/${sentPhoto.data?.id}`);
     check("deleting a photo message deletes the photo", (await fetch(photoUrl)).status === 404);
@@ -1766,11 +1791,12 @@ async function main() {
 
     // New category: intimate-image abuse, with a review target
     const ia = await K1.post("/api/reports", { reportedId: k3, category: "IMAGE_ABUSE", details: "Threatened to post my photos", alsoBlock: true });
-    check("intimate-image abuse can be reported and is told the review target", ia.status === 201 && /usually within 12 hours/.test(ia.data?.message ?? ""), ia.data);
+    check("intimate-image abuse can be reported, is handled as a priority, and the profile is hidden at once", ia.status === 201 && /as a priority/.test(ia.data?.message ?? "") && ia.data?.interim?.restricted === true && /already hidden/.test(ia.data?.message ?? ""), ia.data);
+    check("…the reported person can't start new contact while it's reviewed", (await K3.get("/api/me")).data?.user?.restricted === true);
     const mine = ((await K1.get("/api/reports")).data?.reports ?? []).find((r: any) => r.caseNo === ia.data?.caseNo);
-    check("…the reporter's list shows when to expect a review", mine?.reviewWithin === "usually within 12 hours", mine);
+    check("…the reporter's list shows when to expect a review", mine?.reviewWithin === "as a priority", mine);
     const q = ((await admin.get("/api/admin/reports?status=OPEN")).data?.reports ?? []).find((r: any) => r.caseNo === ia.data?.caseNo);
-    check("…staff see it as critical with a due time", q?.priority === "CRITICAL" && q.reviewHours === 12 && q.overdue === false && typeof q.dueAt === "string", q);
+    check("…staff see it as critical, due within 2 hours", q?.priority === "CRITICAL" && q.reviewHours === 2 && q.overdue === false && typeof q.dueAt === "string", q);
 
     // Duplicate photos across accounts
     const sharpLib = (await import("sharp")).default;

@@ -53,7 +53,7 @@ export async function authenticate(email: string, password: string, ipOrCtx: str
     await record(user.id, false, "bad_password", ctx);
     throw generic;
   }
-  if (user.status === "DELETED") throw new ApiError(401, "That email or password isn't right.", "bad_credentials");
+  if (user.status === "DELETED") throw generic; // same answer as a wrong password, so a closed account isn't revealed
   if (user.status === "BANNED") {
     await record(user.id, false, "banned", ctx);
     throw new ApiError(403, "This account has been banned for breaking our community guidelines. If you think this is a mistake, you can appeal at /appeal.", "banned");
