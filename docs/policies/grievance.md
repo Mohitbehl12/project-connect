@@ -2,10 +2,11 @@
 
 - **Who.** The Grievance Officer is named in Admin → Settings → Contacts and published on `/grievance` and in the Privacy Policy and Terms (IT Rules 2021 r.3(2); DPDP Act s.8(10), s.13).
 - **How.** Anyone can file at `/grievance` — a member or not, signed in or not. Categories: account, content, intimate images or impersonation, personal data, payments, safety, other.
-- **Acknowledgement.** Sent at once by email, with a reference number (GR-YYYYMM-NNNNNN). The legal limit is 24 hours.
-- **Resolution deadlines:**
-  - intimate images or impersonation: within 24 hours;
-  - everything else: within 15 days (India's setting; other countries in Country rules).
+- **Acknowledgement.** Sent at once by email, with a reference number (GR-YYYYMM-NNNNNN).
+- **Resolution deadlines** (IT Rules as amended 2026; set in Admin → Privacy & compliance → Country rules):
+  - intimate images, nudity or impersonation: within 2 hours (was 24);
+  - other complaints about content or safety: within 36 hours (was 72);
+  - everything else: within 7 days (was 15).
   - Admin → Grievances shows the time left and turns red when overdue.
 - **Privacy rights requests** (access, correction, erasure, withdraw consent, nominee).
   - A member names a nominee in Settings / Privacy Center (DPDP Act s.14).

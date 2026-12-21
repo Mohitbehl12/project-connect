@@ -1,11 +1,11 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, eq, gte, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { audit } from "./audit";
 import { ApiError } from "./http";
 import { notify } from "./notify";
-import { REPORT_PRIORITY, type ReportCategory } from "./constants";
+import { INTERIM_TAKEDOWN, REPORT_PRIORITY, type ReportCategory } from "./constants";
 
 // Case numbers people can quote to support: KN-R-2026-7KX2QF (reports), KN-A-… (appeals). No internal ids.
 const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -91,4 +91,57 @@ export async function underageCheck(userId: string) {
   if (people + screening >= 2)
     return restrictAccount(userId, people >= 2 ? "Reported as possibly under 18 by more than one person — hidden while our team checks." : "Reported as possibly under 18, and something you wrote suggests the same — hidden while our team checks.", "rules:child-safety-v2");
   return false;
+}
+
+
+// ── Interim takedown (India IT Rules r.3(2)(b), as amended 2026: act within 2 hours) ─────────────────────────
+// A report of intimate-image abuse or impersonation hides things straight away, before a person has looked:
+//  • a reported photo, voice or video message is withheld from both people (the file is kept as evidence);
+//  • the reported profile is restricted: hidden from Discover and unable to start new contact.
+// Both are reversible. If staff dismiss the report, they are undone unless another open report still needs them.
+const INTERIM_SYSTEM = "rules:it-rules-r3(2)(b)-interim";
+
+export async function interimTakedown(r: { id: string; category: string; reportedId: string | null; messageId: string | null }) {
+  if (!INTERIM_TAKEDOWN.has(r.category) || !r.reportedId) return { held: false, restricted: false };
+  let held = false;
+  if (r.messageId) {
+    const m = await db.query.messages.findFirst({ where: eq(schema.messages.id, r.messageId) });
+    if (m && m.mediaKey && !(m.flags ?? "").split(",").includes("HELD")) {
+      await db.update(schema.messages).set({ flags: [m.flags, "HELD"].filter(Boolean).join(",") }).where(eq(schema.messages.id, m.id));
+      await audit(null, "safety.media_held", "message", m.id, { report: r.id, category: r.category });
+      held = true;
+    }
+  }
+  const restricted = await restrictAccount(r.reportedId,
+    r.category === "IMAGE_ABUSE"
+      ? "Someone reported that intimate images were shared without consent. Your profile is hidden while our team reviews it, as the law requires."
+      : "Someone reported that this profile is pretending to be them. Your profile is hidden while our team reviews it, as the law requires.",
+    INTERIM_SYSTEM);
+  return { held, restricted };
+}
+
+/** Undoes an interim takedown when its report is dismissed, unless another open report of the same kind still applies. */
+export async function releaseInterim(r: { id: string; category: string; reportedId: string | null; messageId: string | null }, actorId: string) {
+  if (!INTERIM_TAKEDOWN.has(r.category) || !r.reportedId) return { released: false, unrestricted: false };
+  const others = await db.select({ id: schema.reports.id, messageId: schema.reports.messageId }).from(schema.reports)
+    .where(and(eq(schema.reports.reportedId, r.reportedId), eq(schema.reports.status, "OPEN"), inArray(schema.reports.category, [...INTERIM_TAKEDOWN]), ne(schema.reports.id, r.id)));
+  let released = false;
+  if (r.messageId && !others.some((o) => o.messageId === r.messageId)) {
+    const m = await db.query.messages.findFirst({ where: eq(schema.messages.id, r.messageId) });
+    if (m && (m.flags ?? "").split(",").includes("HELD")) {
+      await db.update(schema.messages).set({ flags: (m.flags ?? "").split(",").filter((f) => f && f !== "HELD").join(",") }).where(eq(schema.messages.id, m.id));
+      await audit(actorId, "safety.media_released", "message", m.id, { report: r.id });
+      released = true;
+    }
+  }
+  let unrestricted = false;
+  if (!others.length) {
+    // Only lift a restriction this rule put on; one from risk signals or another rule stays until its own review.
+    const last = await db.query.automatedDecisions.findFirst({
+      where: and(eq(schema.automatedDecisions.userId, r.reportedId), eq(schema.automatedDecisions.kind, "RESTRICTION")),
+      orderBy: [desc(schema.automatedDecisions.createdAt)],
+    });
+    if (last?.system === INTERIM_SYSTEM) unrestricted = await liftRestriction(r.reportedId, actorId, `report ${r.id} dismissed`);
+  }
+  return { released, unrestricted };
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { liveKeysPresent } from "./payments/live";
 import { and, desc, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import type { User } from "@/db/schema";
@@ -21,7 +22,7 @@ const LIVE = ["TRIALING", "ACTIVE", "PAST_DUE", "CANCELLED"] as const; // status
 // ---------------------------------------------------------------------------
 
 export function mockAllowed() {
-  return process.env.NODE_ENV !== "production" || process.env.ENABLE_MOCK_PAYMENTS === "true";
+  return !liveKeysPresent() && (process.env.NODE_ENV !== "production" || process.env.ENABLE_MOCK_PAYMENTS === "true");
 }
 
 /** Which gateway new checkouts use: BILLING_PROVIDER=razorpay with keys set, otherwise the test provider. */

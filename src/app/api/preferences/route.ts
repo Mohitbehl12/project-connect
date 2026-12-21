@@ -35,12 +35,13 @@ const Body = z.object({
   photosVisibility: z.enum(["EVERYONE", "MATCHES"]).optional(),
   showCity: z.boolean().optional(),
   aiCompatibility: z.boolean().optional(),
+  videoMessages: z.boolean().optional(),
   quietStart: z.number().int().min(0).max(23).nullable().optional(), // null = quiet hours off
   quietEnd: z.number().int().min(0).max(23).nullable().optional(),
   activityPushCap: z.number().int().min(0).max(50).optional(), // 0 = no limit
 });
 
-const PRIVACY_FIELDS = ["discoverable", "showOnline", "readReceipts", "incognito", "showDistance", "likesFrom", "callRequests", "profileVisibility", "photosVisibility", "showCity", "aiCompatibility"] as const;
+const PRIVACY_FIELDS = ["discoverable", "showOnline", "readReceipts", "incognito", "showDistance", "likesFrom", "callRequests", "profileVisibility", "photosVisibility", "showCity", "aiCompatibility", "videoMessages"] as const;
 
 export const PUT = route(async ({ req, user }) => {
   const b = await parseBody(req, Body);

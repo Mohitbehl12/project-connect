@@ -12,12 +12,13 @@ const rep = (o: Partial<{ category: string; automated: boolean; status: string; 
 describe("report review targets", () => {
   it("sets a due time by priority and flags overdue open reports", () => {
     const now = t0.getTime() + 13 * 3600_000;
-    expect(reviewDue({ priority: "CRITICAL", createdAt: t0, status: "OPEN" }, now)).toMatchObject({ reviewHours: 12, overdue: true });
+    expect(reviewDue({ priority: "CRITICAL", createdAt: t0, status: "OPEN" }, now)).toMatchObject({ reviewHours: 2, overdue: true });
     expect(reviewDue({ priority: "CRITICAL", createdAt: t0, status: "ACTIONED" }, now).overdue).toBe(false);
     expect(reviewDue({ priority: "LOW", createdAt: t0, status: "OPEN" }, now)).toMatchObject({ reviewHours: 168, overdue: false });
   });
   it("tells members a target in plain words", () => {
-    expect(reviewPromise("CRITICAL")).toBe("usually within 12 hours");
+    expect(reviewPromise("CRITICAL")).toBe("as a priority"); // the 2-hour target is internal, not a promise
+    expect(reviewPromise("HIGH")).toBe("usually within 24 hours");
     expect(reviewPromise("MEDIUM")).toBe("usually within 3 days");
   });
 });

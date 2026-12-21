@@ -14,6 +14,7 @@ export type CountryRules = {
   marketingConsent: "OPT_IN";
   grievanceReplyDays: number;
   urgentTakedownHours: number; // intimate images / impersonation
+  contentComplaintHours: number; // other complaints about unlawful content (harassment, privacy, defamation…)
   coolingOffDays: number; // right to cancel a new subscription for a refund (0 = none required)
   pricesIncludeTax: boolean;
   dataTransferNote: string;
@@ -25,13 +26,15 @@ export type CountryRules = {
 
 const base: CountryRules = {
   launchEnabled: true, minAge: MIN_AGE, ageAssurance: "SELF_DECLARED", privacyLaw: "", marketingConsent: "OPT_IN",
-  grievanceReplyDays: 30, urgentTakedownHours: 24, coolingOffDays: 0, pricesIncludeTax: true,
+  grievanceReplyDays: 30, urgentTakedownHours: 24, contentComplaintHours: 72, coolingOffDays: 0, pricesIncludeTax: true,
   dataTransferNote: "Data is processed where our hosting provider runs the service; see Service providers.", personalisedAdsDefault: true, legalReviewed: false, reviewer: "", reviewedAt: null,
 };
 
 export const COMPLIANCE_DEFAULTS: Record<string, CountryRules> = {
   "*": { ...base, privacyLaw: "Local law (to be confirmed)" },
-  IN: { ...base, privacyLaw: "Digital Personal Data Protection Act 2023; IT Act 2000 and IT Rules 2021", grievanceReplyDays: 15, urgentTakedownHours: 24 },
+  // IT Rules 2021 as amended in 2026 (in force 20 Feb 2026): complaints resolved within 7 days (was 15); intimate
+  // images, nudity and impersonation acted on within 2 hours (was 24); other unlawful-content complaints 36 hours (was 72).
+  IN: { ...base, privacyLaw: "Digital Personal Data Protection Act 2023; IT Act 2000 and IT Rules 2021 (as amended 2026)", grievanceReplyDays: 7, urgentTakedownHours: 2, contentComplaintHours: 36 },
   GB: { ...base, privacyLaw: "UK GDPR and Data Protection Act 2018; Online Safety Act 2023", coolingOffDays: 14, grievanceReplyDays: 30, personalisedAdsDefault: false },
   DE: { ...base, privacyLaw: "GDPR; TDDDG; Digital Services Act", coolingOffDays: 14, personalisedAdsDefault: false },
   FR: { ...base, privacyLaw: "GDPR; Loi Informatique et Libertés; Digital Services Act", coolingOffDays: 14, personalisedAdsDefault: false },

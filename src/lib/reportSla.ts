@@ -13,5 +13,6 @@ export function reviewDue(r: { priority: string; createdAt: Date | string | numb
 /** Plain words for members: "usually within 12 hours". */
 export function reviewPromise(priority: string) {
   const h = REPORT_REVIEW_HOURS[priority] ?? REPORT_REVIEW_HOURS.LOW;
+  if (h <= 6) return "as a priority"; // an internal 2-hour target is not a promise we make to members
   return h < 48 ? `usually within ${h} hours` : `usually within ${Math.round(h / 24)} days`;
 }
